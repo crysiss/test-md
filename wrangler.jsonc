@@ -1,0 +1,9 @@
+{
+  // Static site: Cloudflare serves the PWA files from ./app (no build step).
+  "name": "pellet-calc",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./app",
+    "not_found_handling": "single-page-application"
+  }
+}
