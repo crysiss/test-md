@@ -97,14 +97,15 @@ function toast(msg) {
 }
 
 /* ---------- model ---------- */
-// Burn rate (kg/day): pellets of one refill burn until the next one, so the latest refill is excluded.
+// Burn rate (kg/day): each refill tops the hopper back up, so its bags = what burned since the previous refill.
+// Rate = all refills except the first in the window / time from first to last refill.
 function rateInfo(t = Date.now()) {
   for (const win of [7, 14]) {
     const r = evs('refill', e => e.at <= t && e.at > t - win * DAY);
     if (r.length >= 2) {
       const span = (last(r).at - r[0].at) / DAY;
-      if (span >= 1) {
-        const kg = r.slice(0, -1).reduce((s, e) => s + kgOf(e.bags), 0);
+      if (span >= 3 / 24) {
+        const kg = r.slice(1).reduce((s, e) => s + kgOf(e.bags), 0);
         return { kg: Math.max(1, kg / span), fromData: true };
       }
     }
@@ -120,7 +121,7 @@ function simulate() {
   const steps = []; let level = 0, cum = 0, t = null;
   for (const e of list) {
     if (t !== null) { const b = Math.min(level, rateAt(e.at - 1) * (e.at - t) / DAY); level -= b; cum += b; }
-    level = e.type === 'refill' ? Math.min(cap, level + kgOf(e.bags)) : kgOf(e.bags);
+    level = e.type === 'level' || e.full ? (e.type === 'level' ? kgOf(e.bags) : cap) : Math.min(cap, level + kgOf(e.bags));
     t = e.at; steps.push({ t, level, cum });
   }
   return steps;
@@ -327,7 +328,7 @@ function renderDash() {
 
 function eventLabel(e) {
   switch (e.type) {
-    case 'refill': return ['🪣', `Зареждане · ${bagsTxt(e.bags)}`];
+    case 'refill': return ['🪣', `Зареждане · ${bagsTxt(e.bags)}${e.full ? ' · догоре' : ''}`];
     case 'clean': return [e.kind === 'big' ? '🧰' : '🧹', `${e.kind === 'big' ? 'Голямо' : 'Малко'} почистване${e.rating ? ` · ${RATING[e.rating][0]}` : ''}${e.prevKg ? ` · праг ${e.prevKg}→${e.newKg} кг` : ''}`];
     case 'signal': return [SIGNALS[e.kind]?.[0] || '⚠️', SIGNALS[e.kind]?.[1] || 'Сигнал'];
     case 'purchase': return ['🚚', `Покупка · ${bagsTxt(e.bags)}${e.priceTotal ? ` · ${num(e.priceTotal, 2)} ${S.settings.currency}` : ''}`];
@@ -431,6 +432,7 @@ function sheetRefill() {
     <div class="sub">${hp.none ? '' : `В бункера има ~${num(hp.bags, 1)} чувала · събират се още ~${num(hp.freeBags, 1)}`}</div>
     <label>Чувала</label>${bagChips('r-bags', fillDefault())}
     <label>Друго количество (напр. 2.5)</label><input id="r-other" type="number" inputmode="decimal" step="0.5" placeholder="по избор">
+    <label><input type="checkbox" id="r-full" checked style="width:auto"> Напълних догоре</label>
     <label>Кога</label><input id="r-at" type="datetime-local" value="${toLocalInput(Date.now())}">
     <label>Бележка</label><input id="r-note" placeholder="по избор">
     ${foot('save-refill')}`);
@@ -501,7 +503,7 @@ const ACTIONS = {
     const other = parseFloat($('#r-other').value);
     const bags = other > 0 ? other : Number(chipVal('r-bags'));
     if (!(bags > 0)) return toast('Избери брой чували');
-    addEvent({ type: 'refill', at: fromInput($('#r-at').value) || Date.now(), bags, note: $('#r-note').value.trim() || undefined });
+    addEvent({ type: 'refill', at: fromInput($('#r-at').value) || Date.now(), bags, full: $('#r-full').checked || undefined, note: $('#r-note').value.trim() || undefined });
     commit(`Записано: ${bagsTxt(bags)}`);
   },
   'save-clean'() {
