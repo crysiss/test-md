@@ -773,9 +773,9 @@ document.addEventListener('click', e => {
     return;
   }
   const go = e.target.closest('[data-tab-go]');
-  if (go) { TAB = go.dataset.tabGo; render(); window.scrollTo(0, 0); return; }
+  if (go) { TAB = go.dataset.tabGo; render(); $('#app').scrollTo(0, 0); return; }
   const tab = e.target.closest('#tabs button');
-  if (tab) { TAB = tab.dataset.tab; render(); window.scrollTo(0, 0); return; }
+  if (tab) { TAB = tab.dataset.tab; render(); $('#app').scrollTo(0, 0); return; }
   const el = e.target.closest('[data-act]');
   if (el && ACTIONS[el.dataset.act]) ACTIONS[el.dataset.act](el);
 });
