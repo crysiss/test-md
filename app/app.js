@@ -309,7 +309,7 @@ function renderDash() {
     : `<section class="card hero" data-act="hopper-info">
         <div class="head"><span class="title">Бункер</span><span class="pill ${hp.status}">${hp.status === 'red' ? 'Празен' : hp.status === 'yellow' ? 'Зареди' : 'OK'}</span></div>
         <div class="heroRow"><div class="big">~${num(hp.bags, 1)} <span class="sub">от ${s.hopperBags} чувала</span></div>
-          <button class="primary" data-act="refill">+ Зареждане</button></div>
+          <button class="small refillBtn" data-act="refill">+ Зареди</button></div>
         ${bar(hp.status, hp.pct, 'thick')}
         <div class="sub">${hp.bags > 0 ? `Празен ${rel(hp.emptyAt)} · <b class="ink">${hp.emptyAt - Date.now() < 6 * DAY ? `${fWD.format(hp.emptyAt)}, ${new Date(hp.emptyAt).toTimeString().slice(0, 5)}` : dtl(hp.emptyAt)}</b>` : 'Вероятно е празен'}</div>
       </section>`;
@@ -319,7 +319,7 @@ function renderDash() {
     : `<section class="card strip" data-act="stock-info">
         <span class="dot ${st.status}"></span>
         <div class="grow"><div><span class="title">Склад</span> <b>${st.approx ? '~' : ''}${num(st.bags)}</b> <span class="sub">чувала${st.approx ? ' · преброй пак' : ''}</span></div>
-        <div class="sub">стигат до ${dd(st.runOut)} · поръчай до <b class="ink">${dd(st.orderBy)}</b></div></div>
+        <div class="sub">до ${dd(st.runOut)} · поръчай <b class="ink">${dd(st.orderBy)}</b></div></div>
         <button class="small" data-act="order">Поръчай</button>
       </section>`;
   html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;
