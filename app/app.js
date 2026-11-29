@@ -276,8 +276,12 @@ function cleaningCard(i) {
   return card({
     title: name, status: i.status, statusText: overdue ? 'Просрочено' : STATUS_TXT[i.status],
     big: d(i.due),
-    sub: `${rel(i.due)}<br>${num(i.burned)} / ${num(cfg.kg)} кг<br>${num(i.days, 1)} / ${cfg.maxDays} дни` +
-      (i.planned ? `<br>План: <b>${d(i.planned)}</b>` : ''),
+    sub: `${rel(i.due)}` +
+      `<div class="kv2"><span>Изгорени</span><b>${num(i.burned)} от ${num(cfg.kg)} кг</b></div>` +
+      `<div class="kv2"><span>Изминали</span><b>${num(i.days, 1)} от ${cfg.maxDays} дни</b></div>` +
+      `<div class="kv2"><span>Последно</span><b>${d(i.last.at)}</b></div>` +
+      (i.planned ? `<div class="kv2"><span>Планирано</span><b>${d(i.planned)}</b></div>` : '') +
+      `<div class="hint">Чисти се при първото достигнато: кг или дни.</div>`,
     progress: i.progress, msgs: i.msgs,
     actions: `<button class="small" data-act="ics" data-kind="${i.kind}" aria-label="В Календар">📅</button>` + (i.kind === 'big' ? `<button class="small" data-act="plan">План</button>` : ''),
   });

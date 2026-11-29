@@ -82,3 +82,7 @@ input[type=datetime-local],input[type=date]{min-height:46px}
 .grid2 .card{display:flex;flex-direction:column}
 .grid2 .card .row{margin-top:auto;padding-top:10px}
 .grid2 .msg{font-size:13px}
+.kv2{margin-top:8px;line-height:1.25}
+.kv2 span{display:block;font-size:12px;color:var(--muted)}
+.kv2 b{display:block;font-size:15px;color:var(--ink);font-weight:600}
+.hint{font-size:12px;color:var(--muted);margin-top:8px}
