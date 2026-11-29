@@ -323,7 +323,7 @@ function renderDash() {
         <button class="small" data-act="order">Поръчай</button>
       </section>`;
   html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;
-  html += `<div class="actions2"><button data-act="clean">✓ Почистих</button><button data-act="signal">⚠ Сигнал</button></div>`;
+  html += renderChart() + renderRecent();
   return html;
 }
 
@@ -370,6 +370,50 @@ function sheetCleanInfo(kind) {
     <div class="hint">Чисти се при първото достигнато: кг или дни.</div>
     <div class="sheet-foot"><button data-act="ics" data-kind="${kind}">📅</button>${kind === 'big' ? '<button data-act="plan">План</button>' : ''}<button class="primary" data-act="clean" data-kind="${kind}">✓ Почистих</button></div>`);
 }
+// Bags burned per calendar day: each refill's bags are spread over the time since the previous refill;
+// the open interval since the last refill is estimated at the current rate.
+function dailyBags(days = 14) {
+  const now = Date.now(), t0 = new Date(now); t0.setHours(0, 0, 0, 0);
+  const start = t0.getTime() - (days - 1) * DAY;
+  const val = Array(days).fill(0), cov = Array(days).fill(false), est = Array(days).fill(false);
+  const spread = (a, b, bags, isEst) => {
+    if (b <= a) return;
+    for (let k = 0; k < days; k++) {
+      const ds = start + k * DAY, de = ds + DAY, ov = Math.min(b, de) - Math.max(a, ds);
+      if (ov > 0) { val[k] += bags * ov / (b - a); cov[k] = true; if (isEst) est[k] = true; }
+    }
+  };
+  const r = evs('refill');
+  for (let i = 1; i < r.length; i++) spread(r[i - 1].at, r[i].at, r[i].bags, false);
+  if (r.length) spread(last(r).at, now, rateAt(now) * (now - last(r).at) / DAY / S.settings.bagKg, true);
+  return val.map((v, k) => ({ day: start + k * DAY, bags: cov[k] ? v : null, est: est[k], today: k === days - 1 }));
+}
+const fNarrow = new Intl.DateTimeFormat('bg-BG', { weekday: 'narrow' });
+function renderChart() {
+  const data = dailyBags(14), known = data.filter(x => x.bags != null && !x.today);
+  if (!known.length) return '';
+  const max = Math.max(1, ...data.map(x => x.bags || 0));
+  const avg = known.reduce((a, x) => a + x.bags, 0) / known.length;
+  return `<section class="card chartCard" data-act="rate-info">
+    <div class="head"><span class="title">Разход · 14 дни</span><span class="sub">ср. ${num(avg, 1)} чув./ден</span></div>
+    <div class="chart">${data.map(x => `<button class="col" data-act="bar" data-tip="${esc(`${dl(x.day)}: ${x.bags == null ? 'няма данни' : `${x.est ? '~' : ''}${num(x.bags, 1)} чувала${x.today ? ' (досега)' : ''}`}`)}">
+      <span class="barv ${x.est ? 'est' : ''}" style="height:${x.bags == null ? 0 : Math.max(4, x.bags / max * 100)}%"></span>
+      <span class="lbl ${x.today ? 'today' : ''}">${fNarrow.format(x.day)}</span></button>`).join('')}</div>
+  </section>`;
+}
+function renderRecent() {
+  const list = [...S.events].filter(e => e.type !== 'level').sort((a, b) => b.at - a.at).slice(0, 3);
+  return `<div class="recent"><div class="head"><h2 data-tab-go="history">Последни записи ›</h2><span class="acts"><button class="small" data-act="clean">✓ Почистих</button><button class="small" data-act="signal">⚠ Сигнал</button></span></div>` +
+    list.map(e => { const [ic, t] = eventLabel(e); return `<button class="ritem" data-act="rec" data-id="${e.id}"><span class="ic">${ic}</span><span class="t">${esc(t)}</span><span class="sub">${rel(e.at)}</span></button>`; }).join('') + `</div>`;
+}
+function sheetRecord(id) {
+  const e = S.events.find(x => x.id === id); if (!e) return;
+  const [ic, t] = eventLabel(e);
+  openSheet(`<h3>${ic} ${esc(t)}</h3>${kv('Кога', `${dtl(e.at)} (${rel(e.at)})`)}${e.note ? kv('Бележка', esc(e.note)) : ''}
+    <div class="hint">Ако е грешно — изтрий го и го запиши наново.</div>
+    <div class="sheet-foot"><button data-act="close">Затвори</button><button class="danger" data-act="del" data-id="${e.id}">Изтрий</button></div>`);
+}
+
 function sheetRateInfo() {
   const ri = rateInfo(), e = ri.kg * pricePerKg();
   openSheet(`<h3>Разход</h3>
@@ -566,6 +610,7 @@ const ACTIONS = {
   purchase: sheetPurchase, count: sheetCount, level: sheetLevel, plan: sheetPlan,
   'hopper-info': sheetHopperInfo, 'stock-info': sheetStockInfo, order: sheetOrder, 'rate-info': sheetRateInfo,
   'clean-info': el => sheetCleanInfo(el.dataset.kind),
+  bar: el => toast(el.dataset.tip), rec: el => sheetRecord(el.dataset.id),
   'ics-order'() { const st = stockInfo(); if (!st.none) addToCalendar('Поръчай пелети', st.orderBy); },
   'save-refill'() {
     const other = parseFloat($('#r-other').value);
@@ -690,6 +735,8 @@ document.addEventListener('click', e => {
     if (!(wasOn && optional)) chip.classList.add('on');
     return;
   }
+  const go = e.target.closest('[data-tab-go]');
+  if (go) { TAB = go.dataset.tabGo; render(); window.scrollTo(0, 0); return; }
   const tab = e.target.closest('#tabs button');
   if (tab) { TAB = tab.dataset.tab; render(); window.scrollTo(0, 0); return; }
   const el = e.target.closest('[data-act]');
