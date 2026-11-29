@@ -130,7 +130,12 @@ function simulate() {
   const list = S.events.filter(e => e.type === 'refill' || e.type === 'level').sort((a, b) => a.at - b.at);
   const steps = []; let level = 0, cum = 0, t = null;
   for (const e of list) {
-    if (t !== null) { const b = Math.min(level, rateAt(e.at - 1) * (e.at - t) / DAY); level -= b; cum += b; }
+    if (t !== null) {
+      // "Filled to top": what burned is exactly what fit back in. Otherwise estimate with the short-term rate.
+      const b = e.full && e.type === 'refill' ? Math.max(0, level - Math.max(0, cap - kgOf(e.bags)))
+        : Math.min(level, shortRate(e.at - 1) * (e.at - t) / DAY);
+      level -= b; cum += b;
+    }
     level = e.type === 'level' || e.full ? (e.type === 'level' ? kgOf(e.bags) : cap) : Math.min(cap, level + kgOf(e.bags));
     t = e.at; steps.push({ t, level, cum });
   }
@@ -152,7 +157,7 @@ function cleaningInfo(kind) {
   if (!lastClean) return { kind, none: true };
   const burned = burnedSince(lastClean.at);
   const days = (now - lastClean.at) / DAY;
-  const rate = rateAt(now);
+  const rate = shortRate(now);
   const byKg = now + Math.max(0, cfg.kg - burned) / rate * DAY;
   const byDays = lastClean.at + cfg.maxDays * DAY;
   const info = { kind, last: lastClean, burned, days, byKg, byDays, due: Math.min(byKg, byDays), progress: Math.max(burned / cfg.kg, days / cfg.maxDays), msgs: [] };
