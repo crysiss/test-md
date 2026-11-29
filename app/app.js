@@ -323,6 +323,7 @@ function renderDash() {
         <button class="small" data-act="order">Поръчай</button>
       </section>`;
   html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;
+  html += `<div class="actions2"><button data-act="clean">✓ Почистих</button><button data-act="signal">⚠ Сигнал</button></div>`;
   html += renderChart() + renderRecent();
   return html;
 }
@@ -402,8 +403,8 @@ function renderChart() {
   </section>`;
 }
 function renderRecent() {
-  const list = [...S.events].filter(e => e.type !== 'level').sort((a, b) => b.at - a.at).slice(0, 3);
-  return `<div class="recent"><div class="head"><h2 data-tab-go="history">Последни записи ›</h2><span class="acts"><button class="small" data-act="clean">✓ Почистих</button><button class="small" data-act="signal">⚠ Сигнал</button></span></div>` +
+  const list = [...S.events].filter(e => e.type !== 'level').sort((a, b) => b.at - a.at).slice(0, 5);
+  return `<div class="recent"><div class="head"><h2>Последни записи</h2><button class="link" data-tab-go="history">Всички ›</button></div>` +
     list.map(e => { const [ic, t] = eventLabel(e); return `<button class="ritem" data-act="rec" data-id="${e.id}"><span class="ic">${ic}</span><span class="t">${esc(t)}</span><span class="sub">${rel(e.at)}</span></button>`; }).join('') + `</div>`;
 }
 function sheetRecord(id) {
