@@ -168,3 +168,5 @@ h2{margin:12px 4px 6px}
 .strip.alert.yellow{border-color:var(--yellow)}
 .strip.alert.red{border-color:var(--red)}
 .c-yellow{color:var(--yellow)} .c-red{color:var(--red)}
+.btn-yellow{background:var(--yellow-bg);color:var(--yellow)}
+.btn-red{background:var(--red);color:#fff}

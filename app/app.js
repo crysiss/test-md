@@ -319,7 +319,7 @@ function renderDash() {
     : `<section class="card strip ${st.status !== 'green' ? 'alert ' + st.status : ''}" data-act="stock-info">
         <div class="grow"><div><span class="title">Склад</span> <b>${st.approx ? '~' : ''}${num(st.bags)}</b> <span class="sub">чувала</span></div>
         <div class="sub">стигат до <b class="${st.status === 'green' ? 'ink' : 'c-' + st.status}">${dd(st.runOut)}</b> · поръчай ${dd(st.orderBy)}</div></div>
-        <button class="small" data-act="order">Поръчай</button>
+        <button class="small ${st.status !== 'green' ? 'btn-' + st.status : ''}" data-act="order">Поръчай</button>
       </section>`;
   html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;
   html += `<div class="actions2"><button data-act="clean">✓ Почистих</button><button data-act="signal">⚠ Сигнал</button></div>`;
