@@ -303,18 +303,18 @@ function renderDash() {
   html += hp.none
     ? card({ title: 'Бункер', status: 'grey', statusText: '—', sub: 'Отбележи нивото или запиши зареждане.', actions: `<button class="small" data-act="level">Ниво</button>` })
     : card({ title: 'Бункер', status: hp.status, statusText: hp.status === 'red' ? 'Празен' : hp.status === 'yellow' ? 'Зареди' : 'OK',
-      big: `~${num(hp.bags, 1)}<span class="sub"> чувала</span>`, sub: `от ${s.hopperBags} чувала капацитет` + (hp.bags > 0 ? `<div class="kv2"><span>Празен около</span><b>${dt(hp.emptyAt)}</b></div><div class="hint">${rel(hp.emptyAt)}</div>` : '<div class="kv2"><b>Вероятно е празен</b></div>'),
+      big: `~${num(hp.bags, 1)}<span class="sub"> чувала</span>`, sub: `капацитет ${s.hopperBags}` + (hp.bags > 0 ? `<div class="kv2"><span>Празен около</span><b>${dt(hp.emptyAt)}</b></div><div class="hint">${rel(hp.emptyAt)}</div>` : '<div class="kv2"><b>Вероятно е празен</b></div>'),
       progress: hp.pct, actions: `<button class="small" data-act="level">Ниво</button>` });
   html += st.none
     ? card({ title: 'Склад', status: 'grey', statusText: '—', sub: 'Преброй чувалите или добави покупка.', actions: `<button class="small" data-act="count">Преброих</button>` })
     : card({ title: 'Склад', status: st.status, statusText: st.status === 'red' ? 'Поръчай' : st.status === 'yellow' ? 'Скоро' : 'OK',
       big: `<span class="${st.approx ? 'approx' : ''}">${st.approx ? '~' : ''}${num(st.bags)}</span><span class="sub"> чувала</span>`,
-      sub: `от ${s.storageBags} места в склада<div class="kv2"><span>Стигат до</span><b>${d(st.runOut)}</b></div><div class="kv2"><span>Поръчай до</span><b>${d(st.orderBy)}</b></div>`,
+      sub: `свободни ~${num(Math.max(0, st.free))}<div class="kv2"><span>Стигат до</span><b>${d(st.runOut)}</b></div><div class="kv2"><span>Поръчай до</span><b>${d(st.orderBy)}</b></div>`,
       progress: Math.max(0, st.bags) / s.storageBags,
-      actions: `<button class="small" data-act="count">Преброих</button><button class="small" data-act="purchase">+ Покупка</button>` });
+      actions: `<button class="small" data-act="count">Преброй</button><button class="small" data-act="purchase">+ Купих</button>` });
   html += `</div>`;
-  if (!st.none) {
-    html += `<div class="sub" style="margin:8px 4px">Свободно място: ~${num(Math.max(0, st.free))} чувала · ${st.count ? `преброено ${rel(st.count.at)}` : 'още не е преброено'}${st.approx && st.count ? ' — време е за ново преброяване' : ''}</div>`;
+  if (!st.none && st.approx) {
+    html += `<div class="msg yellow" style="margin-top:10px">${st.count ? `Складът е преброен ${rel(st.count.at)}. Преброй пак.` : 'Складът още не е преброен.'}</div>`;
   }
   html += `<h2>Почистване</h2><div class="grid2">${cleaningCard(sm)}${cleaningCard(bg)}</div>`;
   html += `<h2>Разход</h2>` + card({
