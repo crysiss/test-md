@@ -202,7 +202,7 @@ function stockInfo() {
   const rate = rateAt(now);
   const runOut = now + Math.max(0, kgOf(bags)) / rate * DAY;
   const orderBy = runOut - s.leadDays * DAY;
-  const approx = !count || now - count.at > s.countEveryDays * DAY;
+  const approx = !count; // refills are trusted; a count is only an optional correction
   const status = bags <= 0 || orderBy <= now ? 'red' : orderBy - now < 7 * DAY ? 'yellow' : 'green';
   return { bags, runOut, orderBy, approx, count, free: s.storageBags - bags, status };
 }
@@ -318,8 +318,8 @@ function renderDash() {
     ? `<section class="card strip" data-act="stock-info"><div><span class="title">Склад</span> <span class="sub">— преброй или добави покупка</span></div><button class="small" data-act="count">Преброй</button></section>`
     : `<section class="card strip" data-act="stock-info">
         <span class="dot ${st.status}"></span>
-        <div class="grow"><div><span class="title">Склад</span> <b>${st.approx ? '~' : ''}${num(st.bags)}</b> <span class="sub">чувала${st.approx ? ' · преброй пак' : ''}</span></div>
-        <div class="sub">до ${dd(st.runOut)} · поръчай <b class="ink">${dd(st.orderBy)}</b></div></div>
+        <div class="grow"><div><span class="title">Склад</span> <b>${st.approx ? '~' : ''}${num(st.bags)}</b> <span class="sub">чувала</span></div>
+        <div class="sub">стигат до <b class="ink">${dd(st.runOut)}</b> · поръчай ${dd(st.orderBy)}</div></div>
         <button class="small" data-act="order">Поръчай</button>
       </section>`;
   html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;
@@ -344,7 +344,8 @@ function sheetStockInfo() {
       kv('Наличност', `${st.approx ? '~' : ''}${num(st.bags)} чувала`) + kv('Свободни места', `~${num(Math.max(0, st.free))} от ${s.storageBags}`) +
       kv('Стигат до', dl(st.runOut)) + kv('Поръчай до', `${dl(st.orderBy)} (доставка ${s.leadDays} дни)`) +
       kv('Последно преброяване', st.count ? `${dtl(st.count.at)} (${rel(st.count.at)})` : 'няма')}
-    <div class="sheet-foot"><button data-act="count">Преброй</button><button class="primary" data-act="purchase">+ Купих</button></div>`);
+    <div class="hint">Наличността намалява сама с всяко зареждане. „Коригирай“ е нужно само ако си пропуснал да запишеш нещо.</div>
+    <div class="sheet-foot"><button data-act="count">Коригирай</button><button class="primary" data-act="purchase">+ Купих</button></div>`);
 }
 function sheetOrder() {
   const { st } = dashData(), s = S.settings;
@@ -478,7 +479,6 @@ function renderSettings() {
     ${field(`Цена за тон (${s.currency})`, 'pricePerTon', s.pricePerTon, n)}
     ${field('Капацитет на склада (чувала)', 'storageBags', s.storageBags, n)}
     ${field('Срок за доставка (дни)', 'leadDays', s.leadDays, n)}
-    ${field('Напомняне за преброяване на всеки (дни)', 'countEveryDays', s.countEveryDays, n)}
   </div>
   <div class="row"><button class="primary" data-act="save-settings" style="flex:1;padding:14px">Запази</button></div>
   <h2>Данни</h2><div class="card">
