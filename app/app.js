@@ -316,10 +316,9 @@ function renderDash() {
   // Stock — one compact row
   html += st.none
     ? `<section class="card strip" data-act="stock-info"><div><span class="title">Склад</span> <span class="sub">— преброй или добави покупка</span></div><button class="small" data-act="count">Преброй</button></section>`
-    : `<section class="card strip" data-act="stock-info">
-        <span class="dot ${st.status}"></span>
+    : `<section class="card strip ${st.status !== 'green' ? 'alert ' + st.status : ''}" data-act="stock-info">
         <div class="grow"><div><span class="title">Склад</span> <b>${st.approx ? '~' : ''}${num(st.bags)}</b> <span class="sub">чувала</span></div>
-        <div class="sub">стигат до <b class="ink">${dd(st.runOut)}</b> · поръчай ${dd(st.orderBy)}</div></div>
+        <div class="sub">стигат до <b class="${st.status === 'green' ? 'ink' : 'c-' + st.status}">${dd(st.runOut)}</b> · поръчай ${dd(st.orderBy)}</div></div>
         <button class="small" data-act="order">Поръчай</button>
       </section>`;
   html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;

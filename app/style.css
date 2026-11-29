@@ -164,3 +164,7 @@ h2{margin:12px 4px 6px}
 .tile .mid{white-space:nowrap;font-size:17px;letter-spacing:-.01em}
 .grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .tile .mid.long{font-size:15px}
+.strip.alert{border-width:2px}
+.strip.alert.yellow{border-color:var(--yellow)}
+.strip.alert.red{border-color:var(--red)}
+.c-yellow{color:var(--yellow)} .c-red{color:var(--red)}
