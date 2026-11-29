@@ -301,8 +301,8 @@ function renderDash() {
   const { sm, bg, hp, st, ri } = dashData();
   const eurDay = ri.kg * pricePerKg();
   let html = '';
-  const rateLine = `<button class="topline" data-act="rate-info"><span class="muted">Средно</span>
-      <span><b>${ri.fromData ? '' : '~'}${num(bagsDay(ri.kg), 1)}</b> чув./ден · <b>${num(eurDay, 2)}</b> €/ден · ~${num(eurDay * 30)} €/мес.</span></button>`;
+  const rateLine = `<button class="topline" data-act="rate-info">
+      <span><b>${ri.fromData ? '' : '~'}${num(bagsDay(ri.kg), 1)}</b> чувала/ден · <b>${num(eurDay, 2)}</b> €/ден · ~${num(eurDay * 30)} €/мес.</span></button>`;
   // Hopper — the hero card
   html += hp.none
     ? `<section class="card hero" data-act="hopper-info"><div class="head"><span class="title">Бункер</span><span class="pill grey">—</span></div>
@@ -397,7 +397,7 @@ function renderChart() {
   const max = Math.max(1, ...data.map(x => x.bags || 0));
   const avg = known.length ? known.reduce((a, x) => a + x.bags, 0) / known.length : null;
   return `<section class="card chartCard" data-act="rate-info">
-    <div class="head"><span class="title">Разход · 14 дни</span><span class="sub">${avg != null ? `ср. ${num(avg, 1)} чув./ден` : 'попълва се със зарежданията'}</span></div>
+    <div class="head"><span class="title">Чували на ден · 14 дни</span>${avg != null ? '' : '<span class="sub">попълва се със зарежданията</span>'}</div>
     <div class="chart">${data.map(x => `<button class="col" data-act="bar" data-tip="${esc(`${dl(x.day)}: ${x.bags == null ? 'няма данни' : `${x.est ? '~' : ''}${num(x.bags, 1)} чувала${x.today ? ' (досега)' : ''}`}`)}">
       <span class="barv ${x.est ? 'est' : ''}" style="height:${x.bags == null ? 0 : Math.max(4, x.bags / max * 100)}%"></span>
       <span class="lbl ${x.today ? 'today' : ''}">${fNarrow.format(x.day)}</span></button>`).join('')}</div>

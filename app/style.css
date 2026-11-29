@@ -172,3 +172,4 @@ h2{margin:12px 4px 6px}
 .btn-red{background:var(--red);color:#fff}
 main{padding-top:12px}
 .topline{padding:2px 4px 6px}
+.topline{justify-content:center;text-align:center}
