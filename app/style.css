@@ -170,3 +170,5 @@ h2{margin:12px 4px 6px}
 .c-yellow{color:var(--yellow)} .c-red{color:var(--red)}
 .btn-yellow{background:var(--yellow-bg);color:var(--yellow)}
 .btn-red{background:var(--red);color:#fff}
+main{padding-top:12px}
+.topline{padding:2px 4px 6px}

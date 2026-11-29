@@ -300,7 +300,8 @@ function renderDash() {
   const s = S.settings, now = Date.now();
   const { sm, bg, hp, st, ri } = dashData();
   const eurDay = ri.kg * pricePerKg();
-  let html = `<button class="topline" data-act="rate-info"><span class="muted">${d(now)}</span>
+  let html = '';
+  const rateLine = `<button class="topline" data-act="rate-info"><span class="muted">Средно</span>
       <span><b>${ri.fromData ? '' : '~'}${num(bagsDay(ri.kg), 1)}</b> чув./ден · <b>${num(eurDay, 2)}</b> €/ден · ~${num(eurDay * 30)} €/мес.</span></button>`;
   // Hopper — the hero card
   html += hp.none
@@ -313,6 +314,7 @@ function renderDash() {
         ${bar(hp.status, hp.pct, 'thick')}
         <div class="sub">${hp.bags > 0 ? `Празен ${rel(hp.emptyAt)} · <b class="ink">${hp.emptyAt - Date.now() < 6 * DAY ? `${fWD.format(hp.emptyAt)}, ${new Date(hp.emptyAt).toTimeString().slice(0, 5)}` : dtl(hp.emptyAt)}</b>` : 'Вероятно е празен'}</div>
       </section>`;
+  html += renderChart() + rateLine;
   // Stock — one compact row
   html += st.none
     ? `<section class="card strip" data-act="stock-info"><div><span class="title">Склад</span> <span class="sub">— преброй или добави покупка</span></div><button class="small" data-act="count">Преброй</button></section>`
@@ -323,7 +325,7 @@ function renderDash() {
       </section>`;
   html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;
   html += `<div class="actions2"><button data-act="clean">✓ Почистих</button><button data-act="signal">⚠ Сигнал</button></div>`;
-  html += renderChart() + renderRecent();
+  html += renderRecent();
   return html;
 }
 
