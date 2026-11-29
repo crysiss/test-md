@@ -303,13 +303,13 @@ function renderDash() {
   html += hp.none
     ? card({ title: 'Бункер', status: 'grey', statusText: '—', sub: 'Отбележи нивото или запиши зареждане.', actions: `<button class="small" data-act="level">Ниво</button>` })
     : card({ title: 'Бункер', status: hp.status, statusText: hp.status === 'red' ? 'Празен' : hp.status === 'yellow' ? 'Зареди' : 'OK',
-      big: `~${num(hp.bags, 1)}<span class="sub"> / ${s.hopperBags} ч.</span>`, sub: hp.bags > 0 ? `празен ${rel(hp.emptyAt)}<br>${dt(hp.emptyAt)}` : 'вероятно е празен',
+      big: `~${num(hp.bags, 1)}<span class="sub"> чувала</span>`, sub: `от ${s.hopperBags} чувала капацитет` + (hp.bags > 0 ? `<div class="kv2"><span>Празен около</span><b>${dt(hp.emptyAt)}</b></div><div class="hint">${rel(hp.emptyAt)}</div>` : '<div class="kv2"><b>Вероятно е празен</b></div>'),
       progress: hp.pct, actions: `<button class="small" data-act="level">Ниво</button>` });
   html += st.none
     ? card({ title: 'Склад', status: 'grey', statusText: '—', sub: 'Преброй чувалите или добави покупка.', actions: `<button class="small" data-act="count">Преброих</button>` })
     : card({ title: 'Склад', status: st.status, statusText: st.status === 'red' ? 'Поръчай' : st.status === 'yellow' ? 'Скоро' : 'OK',
-      big: `<span class="${st.approx ? 'approx' : ''}">${st.approx ? '~' : ''}${num(st.bags)}</span><span class="sub"> ч.</span>`,
-      sub: `стигат до ${d(st.runOut)}<br>поръчай до <b>${d(st.orderBy)}</b>`,
+      big: `<span class="${st.approx ? 'approx' : ''}">${st.approx ? '~' : ''}${num(st.bags)}</span><span class="sub"> чувала</span>`,
+      sub: `от ${s.storageBags} места в склада<div class="kv2"><span>Стигат до</span><b>${d(st.runOut)}</b></div><div class="kv2"><span>Поръчай до</span><b>${d(st.orderBy)}</b></div>`,
       progress: Math.max(0, st.bags) / s.storageBags,
       actions: `<button class="small" data-act="count">Преброих</button><button class="small" data-act="purchase">+ Покупка</button>` });
   html += `</div>`;
@@ -428,7 +428,7 @@ function fillDefault() {
 function sheetRefill() {
   const hp = hopperInfo();
   openSheet(`<h3>Зареждане</h3>
-    <div class="sub">${hp.none ? '' : `В бункера има ~${num(hp.bags, 1)} ч. · събират се още ~${num(hp.freeBags, 1)}`}</div>
+    <div class="sub">${hp.none ? '' : `В бункера има ~${num(hp.bags, 1)} чувала · събират се още ~${num(hp.freeBags, 1)}`}</div>
     <label>Чувала</label>${bagChips('r-bags', fillDefault())}
     <label>Друго количество (напр. 2.5)</label><input id="r-other" type="number" inputmode="decimal" step="0.5" placeholder="по избор">
     <label>Кога</label><input id="r-at" type="datetime-local" value="${toLocalInput(Date.now())}">
