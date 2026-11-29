@@ -161,3 +161,6 @@ h2{margin:12px 4px 6px}
 .ritem{padding:6px 4px}
 .actions2{margin:10px 0 2px}
 .actions2 button{padding:12px}
+.tile .mid{white-space:nowrap;font-size:17px;letter-spacing:-.01em}
+.grid2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.tile .mid.long{font-size:15px}

@@ -291,7 +291,7 @@ function cleaningTile(i) {
   const flag = i.msgs.length ? `<div class="flag ${i.msgs[0][0]}">⚠ ${i.msgs[0][2]}</div>` : '';
   return `<button class="tile" data-act="clean-info" data-kind="${i.kind}">
     <div class="head"><span class="title">${name}</span><span class="pill ${i.status}">${overdue ? 'Просрочено' : STATUS_TXT[i.status]}</span></div>
-    <div class="mid">${dl(i.due)}</div><div class="sub">${rel(i.due)}</div>
+    <div class="mid${dl(i.due).length > 14 ? ' long' : ''}">${dl(i.due)}</div><div class="sub">${rel(i.due)}</div>
     ${bar(i.status, i.progress)}${flag}
   </button>`;
 }
@@ -392,11 +392,10 @@ function dailyBags(days = 14) {
 const fNarrow = new Intl.DateTimeFormat('bg-BG', { weekday: 'narrow' });
 function renderChart() {
   const data = dailyBags(14), known = data.filter(x => x.bags != null && !x.today);
-  if (!known.length) return '';
   const max = Math.max(1, ...data.map(x => x.bags || 0));
-  const avg = known.reduce((a, x) => a + x.bags, 0) / known.length;
+  const avg = known.length ? known.reduce((a, x) => a + x.bags, 0) / known.length : null;
   return `<section class="card chartCard" data-act="rate-info">
-    <div class="head"><span class="title">Разход · 14 дни</span><span class="sub">ср. ${num(avg, 1)} чув./ден</span></div>
+    <div class="head"><span class="title">Разход · 14 дни</span><span class="sub">${avg != null ? `ср. ${num(avg, 1)} чув./ден` : 'попълва се със зарежданията'}</span></div>
     <div class="chart">${data.map(x => `<button class="col" data-act="bar" data-tip="${esc(`${dl(x.day)}: ${x.bags == null ? 'няма данни' : `${x.est ? '~' : ''}${num(x.bags, 1)} чувала${x.today ? ' (досега)' : ''}`}`)}">
       <span class="barv ${x.est ? 'est' : ''}" style="height:${x.bags == null ? 0 : Math.max(4, x.bags / max * 100)}%"></span>
       <span class="lbl ${x.today ? 'today' : ''}">${fNarrow.format(x.day)}</span></button>`).join('')}</div>
