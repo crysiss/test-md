@@ -186,3 +186,5 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch
   max-width:none;width:100%;margin:0;padding:12px max(16px, calc((100% - 528px) / 2)) 24px}
 #tabs{position:static;flex:none}
 #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
+main{position:relative}
+.ver{position:absolute;top:1px;right:max(18px, calc((100% - 524px) / 2));font-size:10px;color:var(--muted);opacity:.8;line-height:1}

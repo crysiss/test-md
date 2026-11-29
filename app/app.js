@@ -1,6 +1,7 @@
 'use strict';
 /* Пелетен дневник — local-first PWA. All data stays in this browser (IndexedDB). */
 
+const VERSION = '22'; // keep in sync with CACHE in sw.js
 const DAY = 864e5, HOUR = 36e5;
 const DEFAULTS = {
   bagKg: 15, hopperBags: 9, pelletType: 'sunflower', startRateKg: 40,
@@ -311,7 +312,7 @@ function renderDash() {
   const s = S.settings, now = Date.now();
   const { sm, bg, hp, st, ri } = dashData();
   const eurDay = ri.kg * pricePerKg();
-  let html = '';
+  let html = `<div class="ver">v${VERSION}</div>`;
   const pa = periodAvg(), paEur = pa.kg * pricePerKg();
   const rateLine = `<button class="topline" data-act="rate-info"><span class="muted">${pa.from ? `От ${dd(pa.from)}` : 'Оценка'}</span>
       <span>${pa.from ? '' : '~'}${num(bagsDay(pa.kg), 1)} чувала/ден · ${num(paEur, 2)} €/ден · ~${num(paEur * 30)} €/мес.</span></button>`;
@@ -523,7 +524,7 @@ function renderSettings() {
     <div class="row"><button class="small" data-act="export">⬇ Експорт (архив)</button><button class="small" data-act="import">⬆ Импорт</button></div>
     <div class="row"><button class="small danger" data-act="reset">Изтрий всичко</button></div>
   </div>
-  <p class="sub" style="text-align:center;margin-top:24px">Пелетен дневник · v2</p>`;
+  <p class="sub" style="text-align:center;margin-top:24px">Пелетен дневник · версия ${VERSION}</p>`;
 }
 
 function renderOnboarding() {
