@@ -175,3 +175,7 @@ main{padding-top:12px}
 .topline{justify-content:center;text-align:center}
 .topline{justify-content:space-between;text-align:right;font-size:13.5px;flex-wrap:nowrap}
 .topline .muted{white-space:nowrap}
+.chartCard{position:relative}
+.chartCard .tip{position:absolute;top:6px;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;padding:6px 10px;border-radius:10px;white-space:nowrap;pointer-events:none;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.chart .col.sel .barv{outline:2px solid var(--ink);outline-offset:1px}
+.chart .col.sel .lbl{color:var(--ink);font-weight:700}

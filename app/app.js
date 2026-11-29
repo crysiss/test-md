@@ -418,7 +418,7 @@ function renderChart() {
   const max = Math.max(1, ...data.map(x => x.bags || 0));
   const avg = known.length ? known.reduce((a, x) => a + x.bags, 0) / known.length : null;
   return `<section class="card chartCard" data-act="rate-info">
-    <div class="head"><span class="title">Последни 14 дни</span><span class="sub">${avg != null ? `средно ${num(avg, 1)} чувала/ден` : 'попълва се със зарежданията'}</span></div>
+    <div class="head"><span class="title">Последни 14 дни</span><span class="sub">${avg != null ? `средно ${num(avg, 1)} чувала/ден` : 'още няма данни'}</span></div>
     <div class="chart">${data.map(x => `<button class="col" data-act="bar" data-tip="${esc(`${dl(x.day)}: ${x.bags == null ? 'няма данни' : `${x.est ? '~' : ''}${num(x.bags, 1)} чувала${x.today ? ' (досега)' : ''}`}`)}">
       <span class="barv ${x.est ? 'est' : ''}" style="height:${x.bags == null ? 0 : Math.max(4, x.bags / max * 100)}%"></span>
       <span class="lbl ${x.today ? 'today' : ''}">${fNarrow.format(x.day)}</span></button>`).join('')}</div>
@@ -428,6 +428,21 @@ function renderRecent() {
   const list = [...S.events].filter(e => e.type !== 'level').sort((a, b) => b.at - a.at).slice(0, 5);
   return `<div class="recent"><div class="head"><h2>Последни записи</h2><button class="link" data-tab-go="history">Всички ›</button></div>` +
     list.map(e => { const [ic, t] = eventLabel(e); return `<button class="ritem" data-act="rec" data-id="${e.id}"><span class="ic">${ic}</span><span class="t">${esc(t)}</span><span class="sub">${rel(e.at)}</span></button>`; }).join('') + `</div>`;
+}
+// Tooltip pinned to the top of the chart card, above the tapped bar (not under the finger).
+function showBarTip(el) {
+  const cardEl = el.closest('.chartCard'); if (!cardEl) return;
+  cardEl.querySelectorAll('.col.sel').forEach(c => c.classList.remove('sel'));
+  el.classList.add('sel');
+  let tip = cardEl.querySelector('.tip');
+  if (!tip) { tip = document.createElement('div'); tip.className = 'tip'; cardEl.appendChild(tip); }
+  tip.textContent = el.dataset.tip;
+  const cr = cardEl.getBoundingClientRect(), br = el.getBoundingClientRect();
+  tip.style.left = '0px'; tip.hidden = false;
+  const w = tip.offsetWidth, x = br.left - cr.left + br.width / 2 - w / 2;
+  tip.style.left = Math.max(8, Math.min(cr.width - w - 8, x)) + 'px';
+  clearTimeout(showBarTip.t);
+  showBarTip.t = setTimeout(() => { tip.hidden = true; el.classList.remove('sel'); }, 3500);
 }
 function sheetRecord(id) {
   const e = S.events.find(x => x.id === id); if (!e) return;
@@ -632,7 +647,7 @@ const ACTIONS = {
   purchase: sheetPurchase, count: sheetCount, level: sheetLevel, plan: sheetPlan,
   'hopper-info': sheetHopperInfo, 'stock-info': sheetStockInfo, order: sheetOrder, 'rate-info': sheetRateInfo,
   'clean-info': el => sheetCleanInfo(el.dataset.kind),
-  bar: el => toast(el.dataset.tip), rec: el => sheetRecord(el.dataset.id),
+  bar: showBarTip, rec: el => sheetRecord(el.dataset.id),
   'ics-order'() { const st = stockInfo(); if (!st.none) addToCalendar('Поръчай пелети', st.orderBy); },
   'save-refill'() {
     const other = parseFloat($('#r-other').value);
