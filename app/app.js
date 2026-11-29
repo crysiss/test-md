@@ -8,7 +8,7 @@ const DEFAULTS = {
   big: { kg: 1000, maxDays: 30, autoTune: true },
   feedDustGraceH: 12, bagsPerPallet: 70, pricePerTon: 260, currency: '€',
   storageBags: 200, leadDays: 7, countEveryDays: 14,
-  plannedBig: null, onboarded: false,
+  plannedBig: null, onboarded: false, theme: 'auto',
 };
 const LIMITS = { small: [50, 400], big: [500, 1500] };
 const RATING = { 1: ['Почти чисто', 1.10], 2: ['Леко', 1.05], 3: ['Навреме', 1], 4: ['Доста мръсно', 0.90], 5: ['Прекалено', 0.80] };
@@ -404,6 +404,9 @@ function renderSettings() {
   const s = S.settings;
   const n = 'type="number" inputmode="decimal" step="any"';
   return `<h1>Настройки</h1>
+  <h2>Изглед</h2><div class="card">
+    <label>Тема</label>${chips('theme', [['auto', 'Автоматично'], ['light', 'Светла'], ['dark', 'Тъмна']], s.theme || 'auto', 'wide')}
+  </div>
   <h2>Котел</h2><div class="card">
     ${field('Тегло на чувал (кг)', 'bagKg', s.bagKg, n)}
     ${field('Капацитет на бункера (чувала)', 'hopperBags', s.hopperBags, n)}
@@ -456,7 +459,13 @@ function renderOnboarding() {
   <div class="row"><button class="primary" data-act="ob-done" style="flex:1;padding:16px">Готово</button></div>`;
 }
 
+function applyTheme() {
+  const t = S.settings.theme || 'auto';
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+}
+
 function render() {
+  applyTheme();
   SIM = simulate();
   const app = $('#app');
   $('#tabs').hidden = !S.settings.onboarded;
@@ -668,6 +677,10 @@ function commit(msg) { closeSheet(); save(); render(); if (msg) toast(msg); }
 
 document.addEventListener('click', e => {
   const chip = e.target.closest('.chips button');
+  if (chip && chip.parentElement.id === 'theme') {
+    chip.parentElement.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === chip));
+    S.settings.theme = chip.dataset.v; save(); applyTheme(); return;
+  }
   if (chip) {
     const wasOn = chip.classList.contains('on'), optional = chip.parentElement.id === 'c-rating';
     chip.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('on'));
