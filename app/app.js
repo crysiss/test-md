@@ -266,7 +266,7 @@ function card({ title, status, statusText, big, sub, progress, msgs = [], action
     ${actions ? `<div class="row">${actions}</div>` : ''}
   </section>`;
 }
-const STATUS_TXT = { green: 'Наред', yellow: 'Скоро', red: 'Сега' };
+const STATUS_TXT = { green: 'OK', yellow: 'Скоро', red: 'Чисти сега' };
 
 function cleaningCard(i) {
   const name = i.kind === 'small' ? 'Малко' : 'Голямо';
@@ -316,7 +316,7 @@ function renderDash() {
   if (!st.none && st.approx) {
     html += `<div class="msg yellow" style="margin-top:10px">${st.count ? `Складът е преброен ${rel(st.count.at)}. Преброй пак.` : 'Складът още не е преброен.'}</div>`;
   }
-  html += `<h2>Почистване</h2><div class="grid2">${cleaningCard(sm)}${cleaningCard(bg)}</div>`;
+  html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningCard(sm)}${cleaningCard(bg)}</div>`;
   html += `<h2>Разход</h2>` + card({
     title: ri.fromData ? 'Последните 7 дни' : 'Стартова оценка (още няма достатъчно зареждания)',
     big: `${num(ri.kg)} кг/ден`,
