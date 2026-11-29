@@ -301,8 +301,9 @@ function renderDash() {
   const { sm, bg, hp, st, ri } = dashData();
   const eurDay = ri.kg * pricePerKg();
   let html = '';
-  const rateLine = `<button class="topline" data-act="rate-info">
-      <span><b>${ri.fromData ? '' : '~'}${num(bagsDay(ri.kg), 1)}</b> чувала/ден · <b>${num(eurDay, 2)}</b> €/ден · ~${num(eurDay * 30)} €/мес.</span></button>`;
+  const pa = periodAvg(), paEur = pa.kg * pricePerKg();
+  const rateLine = `<button class="topline" data-act="rate-info"><span class="muted">${pa.from ? `От ${dd(pa.from)}` : 'Оценка'}</span>
+      <span>${pa.from ? '' : '~'}${num(bagsDay(pa.kg), 1)} чувала/ден · ${num(paEur, 2)} €/ден · ~${num(paEur * 30)} €/мес.</span></button>`;
   // Hopper — the hero card
   html += hp.none
     ? `<section class="card hero" data-act="hopper-info"><div class="head"><span class="title">Бункер</span><span class="pill grey">—</span></div>
@@ -373,6 +374,15 @@ function sheetCleanInfo(kind) {
     <div class="hint">Чисти се при първото достигнато: кг или дни.</div>
     <div class="sheet-foot"><button data-act="ics" data-kind="${kind}">📅</button>${kind === 'big' ? '<button data-act="plan">План</button>' : ''}<button class="primary" data-act="clean" data-kind="${kind}">✓ Почистих</button></div>`);
 }
+// Average over the whole recorded period (first to last refill).
+function periodAvg() {
+  const r = evs('refill');
+  if (r.length >= 2 && last(r).at - r[0].at >= 3 * HOUR) {
+    const kg = r.slice(1).reduce((a, e) => a + kgOf(e.bags), 0);
+    return { kg: kg / ((last(r).at - r[0].at) / DAY), from: r[0].at };
+  }
+  return { kg: S.settings.startRateKg, from: null };
+}
 // Bags burned per calendar day: each refill's bags are spread over the time since the previous refill;
 // the open interval since the last refill is estimated at the current rate.
 function dailyBags(days = 14) {
@@ -397,7 +407,7 @@ function renderChart() {
   const max = Math.max(1, ...data.map(x => x.bags || 0));
   const avg = known.length ? known.reduce((a, x) => a + x.bags, 0) / known.length : null;
   return `<section class="card chartCard" data-act="rate-info">
-    <div class="head"><span class="title">Чували на ден · 14 дни</span>${avg != null ? '' : '<span class="sub">попълва се със зарежданията</span>'}</div>
+    <div class="head"><span class="title">Последни 14 дни</span><span class="sub">${avg != null ? `средно ${num(avg, 1)} чувала/ден` : 'попълва се със зарежданията'}</span></div>
     <div class="chart">${data.map(x => `<button class="col" data-act="bar" data-tip="${esc(`${dl(x.day)}: ${x.bags == null ? 'няма данни' : `${x.est ? '~' : ''}${num(x.bags, 1)} чувала${x.today ? ' (досега)' : ''}`}`)}">
       <span class="barv ${x.est ? 'est' : ''}" style="height:${x.bags == null ? 0 : Math.max(4, x.bags / max * 100)}%"></span>
       <span class="lbl ${x.today ? 'today' : ''}">${fNarrow.format(x.day)}</span></button>`).join('')}</div>
