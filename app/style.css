@@ -78,3 +78,7 @@ input[type=datetime-local],input[type=date]{min-height:46px}
 .kv span:first-child{color:var(--muted)}
 .chips button{line-height:1.15}
 .chips button small{display:block;margin-top:3px}
+.grid2{align-items:stretch}
+.grid2 .card{display:flex;flex-direction:column}
+.grid2 .card .row{margin-top:auto;padding-top:10px}
+.grid2 .msg{font-size:13px}

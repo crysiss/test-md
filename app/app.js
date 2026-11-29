@@ -155,7 +155,7 @@ function cleaningInfo(kind) {
     }
   } else if (S.settings.plannedBig) {
     info.planned = S.settings.plannedBig;
-    if (info.due < info.planned - 3 * DAY) info.msgs.push(['yellow', `Планирано за ${d(info.planned)}, но по кг се пада около ${d(info.due)}. Изтегли ли го по-рано?`]);
+    if (info.due < info.planned - 3 * DAY) info.msgs.push(['yellow', `По кг е около ${d(info.due)}, по-рано от плана.`]);
   }
   return info;
 }
@@ -269,17 +269,17 @@ function card({ title, status, statusText, big, sub, progress, msgs = [], action
 const STATUS_TXT = { green: 'Наред', yellow: 'Скоро', red: 'Сега' };
 
 function cleaningCard(i) {
-  const name = i.kind === 'small' ? 'Малко почистване' : 'Голямо почистване';
+  const name = i.kind === 'small' ? 'Малко' : 'Голямо';
   const cfg = S.settings[i.kind];
-  if (i.none) return card({ title: name, status: 'grey', statusText: 'няма данни', sub: 'Запиши кога е било последното почистване.', actions: `<button class="small" data-act="clean" data-kind="${i.kind}">Запиши</button>` });
+  if (i.none) return card({ title: name, status: 'grey', statusText: '—', sub: 'Няма данни.', actions: `<button class="small" data-act="clean" data-kind="${i.kind}">Запиши</button>` });
   const overdue = i.due < Date.now();
   return card({
     title: name, status: i.status, statusText: overdue ? 'Просрочено' : STATUS_TXT[i.status],
-    big: `${d(i.due)} <span class="sub">· ${rel(i.due)}</span>`,
-    sub: `${num(i.burned)} / ${num(cfg.kg)} кг · ${num(i.days, 1)} / ${cfg.maxDays} дни · последно ${rel(i.last.at)}` +
-      (i.planned ? `<br>Планирано: <b>${d(i.planned)}</b>` : ''),
+    big: d(i.due),
+    sub: `${rel(i.due)}<br>${num(i.burned)} / ${num(cfg.kg)} кг<br>${num(i.days, 1)} / ${cfg.maxDays} дни` +
+      (i.planned ? `<br>План: <b>${d(i.planned)}</b>` : ''),
     progress: i.progress, msgs: i.msgs,
-    actions: `<button class="small" data-act="ics" data-kind="${i.kind}">📅 В Календар</button>` + (i.kind === 'big' ? `<button class="small" data-act="plan">Планирай</button>` : ''),
+    actions: `<button class="small" data-act="ics" data-kind="${i.kind}" aria-label="В Календар">📅</button>` + (i.kind === 'big' ? `<button class="small" data-act="plan">План</button>` : ''),
   });
 }
 
@@ -295,7 +295,6 @@ function renderDash() {
       <button data-act="clean">✓ Почистих</button>
       <button data-act="signal">⚠ Сигнал</button>
     </div>`;
-  html += `<h2>Почистване</h2>${cleaningCard(sm)}${cleaningCard(bg)}`;
   html += `<h2>Пелети</h2><div class="grid2">`;
   html += hp.none
     ? card({ title: 'Бункер', status: 'grey', statusText: '—', sub: 'Отбележи нивото или запиши зареждане.', actions: `<button class="small" data-act="level">Ниво</button>` })
@@ -313,6 +312,7 @@ function renderDash() {
   if (!st.none) {
     html += `<div class="sub" style="margin:8px 4px">Свободно място: ~${num(Math.max(0, st.free))} чувала · ${st.count ? `преброено ${rel(st.count.at)}` : 'още не е преброено'}${st.approx && st.count ? ' — време е за ново преброяване' : ''}</div>`;
   }
+  html += `<h2>Почистване</h2><div class="grid2">${cleaningCard(sm)}${cleaningCard(bg)}</div>`;
   html += `<h2>Разход</h2>` + card({
     title: ri.fromData ? 'Последните 7 дни' : 'Стартова оценка (още няма достатъчно зареждания)',
     big: `${num(ri.kg)} кг/ден`,
@@ -378,7 +378,7 @@ function renderSettings() {
     <div class="row"><button class="small" data-act="export">⬇ Експорт (архив)</button><button class="small" data-act="import">⬆ Импорт</button></div>
     <div class="row"><button class="small danger" data-act="reset">Изтрий всичко</button></div>
   </div>
-  <p class="sub" style="text-align:center;margin-top:24px">Пелетен дневник · v1</p>`;
+  <p class="sub" style="text-align:center;margin-top:24px">Пелетен дневник · v1.1</p>`;
 }
 
 function renderOnboarding() {
