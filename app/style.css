@@ -88,3 +88,39 @@ input[type=datetime-local],input[type=date]{min-height:46px}
 .hint{font-size:12px;color:var(--muted);margin-top:8px}
 .grid2 .row{flex-wrap:nowrap;gap:6px}
 .grid2 .row button{padding:7px 9px;font-size:13px;white-space:nowrap}
+/* one-screen overview (v2) */
+main{padding-top:8px}
+.topline{display:flex;justify-content:space-between;align-items:baseline;gap:8px;width:100%;background:none;padding:6px 2px 4px;font-weight:400;font-size:14px;border-radius:0;text-align:right;flex-wrap:wrap}
+.topline b{font-weight:700}
+.ink{color:var(--ink)}
+section[data-act]{cursor:pointer}
+.hero{padding:16px}
+.hero .big{font-size:34px;margin:4px 0 0}
+.bar.thick{height:12px;margin:10px 0 8px}
+.wide{width:100%;margin-top:12px;padding:15px;font-size:17px}
+.strip{display:flex;align-items:center;gap:10px;padding:12px 14px}
+.strip .grow{flex:1;min-width:0}
+.strip .title{margin-right:4px}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.dot.green{background:var(--green)} .dot.yellow{background:var(--yellow)} .dot.red{background:var(--red)}
+h2{margin:16px 4px 8px}
+.tile{display:block;text-align:left;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;box-shadow:var(--shadow);font-weight:400;width:100%}
+.tile .mid{font-size:20px;font-weight:700;margin-top:6px}
+.tile .bar{margin:8px 0 2px}
+.flag{font-size:12px;font-weight:700;margin-top:6px}
+.flag.red{color:var(--red)} .flag.yellow{color:var(--yellow)}
+.actions2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.actions2 button{padding:14px}
+#sheet .kv2{padding:6px 0;border-bottom:1px solid var(--line);margin:0}
+#sheet .kv2 b{font-size:16px}
+#sheet .msg{margin-top:10px}
+.tile{display:flex;flex-direction:column;justify-content:flex-start;padding:10px 12px}
+.tile .head{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%}
+.tile .title{font-weight:600;font-size:15px}
+.tile .mid{font-size:19px;margin-top:4px}
+.hero{padding:14px 16px}
+.hero .big{font-size:30px}
+.wide{margin-top:10px;padding:13px}
+h2{margin:12px 4px 6px}
+.card{margin:8px 0}
+.strip .sub{font-size:13px}

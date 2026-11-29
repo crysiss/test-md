@@ -77,6 +77,7 @@ const fDT = new Intl.DateTimeFormat('bg-BG', { weekday: 'short', day: 'numeric',
 const fD = new Intl.DateTimeFormat('bg-BG', { weekday: 'short', day: 'numeric', month: 'short' });
 const dt = ms => fDT.format(ms);
 const d = ms => fD.format(ms);
+const dd = ms => { const x = new Date(ms); return `${x.getDate()}.${x.getMonth() + 1}`; };
 function rel(ms) {
   const diff = ms - Date.now(), a = Math.abs(diff);
   let s;
@@ -152,11 +153,11 @@ function cleaningInfo(kind) {
     if (sig) {
       const deadline = sig.at + S.settings.feedDustGraceH * HOUR;
       info.due = Math.min(info.due, deadline); info.status = 'red'; info.feedDust = true;
-      info.msgs.push(['red', now > deadline ? `Прах в тръбата (${dt(sig.at)}) — почистването е просрочено.` : `Прах в тръбата — почисти до ${dt(deadline)}.`]);
+      info.msgs.push(['red', now > deadline ? `Прах в тръбата (${dt(sig.at)}) — почистването е просрочено.` : `Прах в тръбата — почисти до ${dt(deadline)}.`, 'Прах в тръбата']);
     }
   } else if (S.settings.plannedBig) {
     info.planned = S.settings.plannedBig;
-    if (info.due < info.planned - 3 * DAY) info.msgs.push(['yellow', `По кг е около ${d(info.due)}, по-рано от плана.`]);
+    if (info.due < info.planned - 3 * DAY) info.msgs.push(['yellow', `По кг е около ${d(info.due)}, по-рано от плана.`, 'По-рано от плана']);
   }
   return info;
 }
@@ -167,10 +168,10 @@ function applySmoke(sm, bg) {
   if (!smoke) return;
   if (!sm.none && (sm.feedDust || sm.progress >= 0.7)) {
     sm.status = 'red'; sm.due = Math.min(sm.due, Date.now());
-    sm.msgs.push(['red', 'Задимяване — първо направи малкото почистване. Проветри помещението.']);
+    sm.msgs.push(['red', 'Задимяване — първо направи малкото почистване. Проветри помещението.', 'Задимяване']);
   } else if (!bg.none) {
     bg.status = 'red'; bg.due = Math.min(bg.due, Date.now());
-    bg.msgs.push(['red', 'Задимяване — препоръчва се голямо почистване сега. Проветри помещението.']);
+    bg.msgs.push(['red', 'Задимяване — препоръчва се голямо почистване сега. Проветри помещението.', 'Задимяване']);
   }
 }
 
@@ -269,61 +270,113 @@ function card({ title, status, statusText, big, sub, progress, msgs = [], action
 }
 const STATUS_TXT = { green: 'OK', yellow: 'Скоро', red: 'Чисти сега' };
 
-function cleaningCard(i) {
+const perBag = () => pricePerKg() * S.settings.bagKg;
+const bagsDay = kg => kg / S.settings.bagKg;
+const kv = (k, v) => `<div class="kv2"><span>${k}</span><b>${v}</b></div>`;
+const bar = (status, p, cls = '') => `<div class="bar ${cls}"><i class="${status}" style="width:${Math.min(100, Math.max(2, p * 100))}%"></i></div>`;
+
+function dashData() {
+  const sm = cleaningInfo('small'), bg = cleaningInfo('big');
+  applySmoke(sm, bg);
+  return { sm, bg, hp: hopperInfo(), st: stockInfo(), ri: rateInfo() };
+}
+
+function cleaningTile(i) {
   const name = i.kind === 'small' ? 'Малко' : 'Голямо';
-  const cfg = S.settings[i.kind];
-  if (i.none) return card({ title: name, status: 'grey', statusText: '—', sub: 'Няма данни.', actions: `<button class="small" data-act="clean" data-kind="${i.kind}">Запиши</button>` });
+  if (i.none) return `<button class="tile" data-act="clean-info" data-kind="${i.kind}"><div class="head"><span class="title">${name}</span><span class="pill grey">—</span></div><div class="sub">Няма данни</div></button>`;
   const overdue = i.due < Date.now();
-  return card({
-    title: name, status: i.status, statusText: overdue ? 'Просрочено' : STATUS_TXT[i.status],
-    big: d(i.due),
-    sub: `${rel(i.due)}` +
-      `<div class="kv2"><span>Изгорени</span><b>${num(i.burned)} от ${num(cfg.kg)} кг</b></div>` +
-      `<div class="kv2"><span>Изминали</span><b>${num(i.days, 1)} от ${cfg.maxDays} дни</b></div>` +
-      `<div class="kv2"><span>Последно</span><b>${d(i.last.at)}</b></div>` +
-      (i.planned ? `<div class="kv2"><span>Планирано</span><b>${d(i.planned)}</b></div>` : '') +
-      `<div class="hint">Чисти се при първото достигнато: кг или дни.</div>`,
-    progress: i.progress, msgs: i.msgs,
-    actions: `<button class="small" data-act="ics" data-kind="${i.kind}" aria-label="В Календар">📅</button>` + (i.kind === 'big' ? `<button class="small" data-act="plan">План</button>` : ''),
-  });
+  const flag = i.msgs.length ? `<div class="flag ${i.msgs[0][0]}">⚠ ${i.msgs[0][2]}</div>` : '';
+  return `<button class="tile" data-act="clean-info" data-kind="${i.kind}">
+    <div class="head"><span class="title">${name}</span><span class="pill ${i.status}">${overdue ? 'Просрочено' : STATUS_TXT[i.status]}</span></div>
+    <div class="mid">${d(i.due)}</div><div class="sub">${rel(i.due)}</div>
+    ${bar(i.status, i.progress)}${flag}
+  </button>`;
 }
 
 function renderDash() {
   const s = S.settings, now = Date.now();
-  const sm = cleaningInfo('small'), bg = cleaningInfo('big');
-  applySmoke(sm, bg);
-  const hp = hopperInfo(), st = stockInfo(), ri = rateInfo(now), ppk = pricePerKg();
-  const perDay = ri.kg * ppk;
-  let html = `<h1>Пелетен дневник</h1><div class="sub">${dt(now)}</div>
-    <div class="actions">
-      <button class="primary" data-act="refill">+ Зареждане</button>
-      <button data-act="clean">✓ Почистих</button>
-      <button data-act="signal">⚠ Сигнал</button>
-    </div>`;
-  html += `<h2>Пелети</h2><div class="grid2">`;
+  const { sm, bg, hp, st, ri } = dashData();
+  const eurDay = ri.kg * pricePerKg();
+  let html = `<button class="topline" data-act="rate-info"><span class="muted">${d(now)}</span>
+      <span><b>${ri.fromData ? '' : '~'}${num(bagsDay(ri.kg), 1)}</b> чув./ден · <b>${num(eurDay, 2)}</b> €/ден · ~${num(eurDay * 30)} €/мес.</span></button>`;
+  // Hopper — the hero card
   html += hp.none
-    ? card({ title: 'Бункер', status: 'grey', statusText: '—', sub: 'Отбележи нивото или запиши зареждане.', actions: `<button class="small" data-act="level">Ниво</button>` })
-    : card({ title: 'Бункер', status: hp.status, statusText: hp.status === 'red' ? 'Празен' : hp.status === 'yellow' ? 'Зареди' : 'OK',
-      big: `~${num(hp.bags, 1)}<span class="sub"> чувала</span>`, sub: `капацитет ${s.hopperBags}` + (hp.bags > 0 ? `<div class="kv2"><span>Празен около</span><b>${dt(hp.emptyAt)}</b></div><div class="hint">${rel(hp.emptyAt)}</div>` : '<div class="kv2"><b>Вероятно е празен</b></div>'),
-      progress: hp.pct, actions: `<button class="small" data-act="level">Ниво</button>` });
+    ? `<section class="card hero" data-act="hopper-info"><div class="head"><span class="title">Бункер</span><span class="pill grey">—</span></div>
+        <div class="sub">Отбележи нивото или запиши зареждане.</div><button class="primary wide" data-act="refill">+ Зареждане</button></section>`
+    : `<section class="card hero" data-act="hopper-info">
+        <div class="head"><span class="title">Бункер</span><span class="pill ${hp.status}">${hp.status === 'red' ? 'Празен' : hp.status === 'yellow' ? 'Зареди' : 'OK'}</span></div>
+        <div class="big">~${num(hp.bags, 1)} <span class="sub">от ${s.hopperBags} чувала</span></div>
+        ${bar(hp.status, hp.pct, 'thick')}
+        <div class="sub">${hp.bags > 0 ? `Празен около <b class="ink">${dt(hp.emptyAt)}</b> · ${rel(hp.emptyAt)}` : 'Вероятно е празен'}</div>
+        <button class="primary wide" data-act="refill">+ Зареждане</button>
+      </section>`;
+  // Stock — one compact row
   html += st.none
-    ? card({ title: 'Склад', status: 'grey', statusText: '—', sub: 'Преброй чувалите или добави покупка.', actions: `<button class="small" data-act="count">Преброих</button>` })
-    : card({ title: 'Склад', status: st.status, statusText: st.status === 'red' ? 'Поръчай' : st.status === 'yellow' ? 'Скоро' : 'OK',
-      big: `<span class="${st.approx ? 'approx' : ''}">${st.approx ? '~' : ''}${num(st.bags)}</span><span class="sub"> чувала</span>`,
-      sub: `свободни ~${num(Math.max(0, st.free))}<div class="kv2"><span>Стигат до</span><b>${d(st.runOut)}</b></div><div class="kv2"><span>Поръчай до</span><b>${d(st.orderBy)}</b></div>`,
-      progress: Math.max(0, st.bags) / s.storageBags,
-      actions: `<button class="small" data-act="count">Преброй</button><button class="small" data-act="purchase">+ Купих</button>` });
-  html += `</div>`;
-  if (!st.none && st.approx) {
-    html += `<div class="msg yellow" style="margin-top:10px">${st.count ? `Складът е преброен ${rel(st.count.at)}. Преброй пак.` : 'Складът още не е преброен.'}</div>`;
-  }
-  html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningCard(sm)}${cleaningCard(bg)}</div>`;
-  html += `<h2>Разход</h2>` + card({
-    title: ri.fromData ? 'Последните 7 дни' : 'Стартова оценка (още няма достатъчно зареждания)',
-    big: `${num(ri.kg)} кг/ден`,
-    sub: `${num(ri.kg / s.bagKg, 1)} чувала/ден · ${num(perDay, 2)} ${s.currency}/ден · ~${num(perDay * 30)} ${s.currency}/месец`,
-  });
+    ? `<section class="card strip" data-act="stock-info"><div><span class="title">Склад</span> <span class="sub">— преброй или добави покупка</span></div><button class="small" data-act="count">Преброй</button></section>`
+    : `<section class="card strip" data-act="stock-info">
+        <span class="dot ${st.status}"></span>
+        <div class="grow"><div><span class="title">Склад</span> <b>${st.approx ? '~' : ''}${num(st.bags)}</b> <span class="sub">чувала${st.approx ? ' · преброй пак' : ''}</span></div>
+        <div class="sub">стигат до ${dd(st.runOut)} · поръчай до <b class="ink">${dd(st.orderBy)}</b></div></div>
+        <button class="small" data-act="order">Поръчай</button>
+      </section>`;
+  html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;
+  html += `<div class="actions2"><button data-act="clean">✓ Почистих</button><button data-act="signal">⚠ Сигнал</button></div>`;
   return html;
+}
+
+/* detail sheets (secondary info, on tap) */
+function sheetHopperInfo() {
+  const { hp, ri } = dashData(), s = S.settings;
+  openSheet(`<h3>Бункер</h3>
+    ${hp.none ? '<div class="sub">Още няма данни.</div>' : kv('В бункера (оценка)', `~${num(hp.bags, 1)} от ${s.hopperBags} чувала`) + kv('Събират се още', `~${num(hp.freeBags, 1)} чувала`) + (hp.bags > 0 ? kv('Празен около', `${dt(hp.emptyAt)} (${rel(hp.emptyAt)})`) : '')}
+    ${kv('Скорост на горене', `${num(bagsDay(ri.kg), 1)} чув./ден`)}
+    <div class="hint">Оценката се поправя при всяко „Напълних догоре“ или с „Ниво“.</div>
+    <div class="sheet-foot"><button data-act="level">Ниво на око</button><button class="primary" data-act="refill">+ Зареждане</button></div>`);
+}
+function sheetStockInfo() {
+  const { st } = dashData(), s = S.settings;
+  openSheet(`<h3>Склад</h3>
+    ${st.none ? '<div class="sub">Още няма данни. Преброй чувалите.</div>' :
+      kv('Наличност', `${st.approx ? '~' : ''}${num(st.bags)} чувала`) + kv('Свободни места', `~${num(Math.max(0, st.free))} от ${s.storageBags}`) +
+      kv('Стигат до', d(st.runOut)) + kv('Поръчай до', `${d(st.orderBy)} (доставка ${s.leadDays} дни)`) +
+      kv('Последно преброяване', st.count ? `${dt(st.count.at)} (${rel(st.count.at)})` : 'няма')}
+    <div class="sheet-foot"><button data-act="count">Преброй</button><button class="primary" data-act="purchase">+ Купих</button></div>`);
+}
+function sheetOrder() {
+  const { st } = dashData(), s = S.settings;
+  if (st.none) return sheetCount();
+  const freeBags = Math.max(0, Math.floor(st.free)), pallets = Math.floor(freeBags / s.bagsPerPallet);
+  openSheet(`<h3>Поръчка на пелети</h3>
+    ${kv('Поръчай до', `${d(st.orderBy)} · ${rel(st.orderBy)}`)}
+    ${kv('Наличните стигат до', d(st.runOut))}
+    ${kv('Място в склада', `~${num(freeBags)} чувала${pallets ? ` ≈ ${pallets} ${pallets === 1 ? 'палет' : 'палета'}` : ''}`)}
+    ${pallets ? kv('Ориентировъчна цена', `~${num(pallets * s.bagsPerPallet * perBag())} € за ${pallets} ${pallets === 1 ? 'палет' : 'палета'}`) : ''}
+    <div class="sheet-foot"><button data-act="ics-order">📅 Напомни ми</button><button class="primary" data-act="purchase">+ Купих</button></div>`);
+}
+function sheetCleanInfo(kind) {
+  const { sm, bg } = dashData(), i = kind === 'small' ? sm : bg, cfg = S.settings[kind];
+  const name = kind === 'small' ? 'Малко почистване' : 'Голямо почистване';
+  if (i.none) return sheetClean(kind);
+  openSheet(`<h3>${name}</h3>
+    ${kv('Препоръчано', `${d(i.due)} · ${rel(i.due)}`)}
+    ${kv('Изгорени', `${num(i.burned)} от ${num(cfg.kg)} кг (~${num(i.burned / S.settings.bagKg)} от ${num(cfg.kg / S.settings.bagKg)} чувала)`)}
+    ${kv('Изминали', `${num(i.days, 1)} от ${cfg.maxDays} дни`)}
+    ${kv('Последно', dt(i.last.at))}
+    ${i.planned ? kv('Планирано', d(i.planned)) : ''}
+    ${i.msgs.map(([c, m]) => `<div class="msg ${c}">${m}</div>`).join('')}
+    <div class="hint">Чисти се при първото достигнато: кг или дни.</div>
+    <div class="sheet-foot"><button data-act="ics" data-kind="${kind}">📅</button>${kind === 'big' ? '<button data-act="plan">План</button>' : ''}<button class="primary" data-act="clean" data-kind="${kind}">✓ Почистих</button></div>`);
+}
+function sheetRateInfo() {
+  const ri = rateInfo(), e = ri.kg * pricePerKg();
+  openSheet(`<h3>Разход</h3>
+    <div class="sub">${ri.fromData ? 'По зарежданията от последните 7 дни.' : 'Стартова оценка — нужни са 2 зареждания.'}</div>
+    ${kv('Чували на ден', num(bagsDay(ri.kg), 1))}
+    ${kv('Евро на ден', `${num(e, 2)} €`)}
+    ${kv('Евро на месец', `~${num(e * 30)} €`)}
+    ${kv('Цена на чувал', `${num(perBag(), 2)} €`)}
+    ${kv('Килограми на ден', num(ri.kg))}
+    <div class="sheet-foot"><button data-act="close">Затвори</button></div>`);
 }
 
 function eventLabel(e) {
@@ -383,7 +436,7 @@ function renderSettings() {
     <div class="row"><button class="small" data-act="export">⬇ Експорт (архив)</button><button class="small" data-act="import">⬆ Импорт</button></div>
     <div class="row"><button class="small danger" data-act="reset">Изтрий всичко</button></div>
   </div>
-  <p class="sub" style="text-align:center;margin-top:24px">Пелетен дневник · v1.1</p>`;
+  <p class="sub" style="text-align:center;margin-top:24px">Пелетен дневник · v2</p>`;
 }
 
 function renderOnboarding() {
@@ -499,6 +552,9 @@ const ACTIONS = {
   close: closeSheet,
   refill: sheetRefill, clean: el => sheetClean(el.dataset.kind), signal: sheetSignal,
   purchase: sheetPurchase, count: sheetCount, level: sheetLevel, plan: sheetPlan,
+  'hopper-info': sheetHopperInfo, 'stock-info': sheetStockInfo, order: sheetOrder, 'rate-info': sheetRateInfo,
+  'clean-info': el => sheetCleanInfo(el.dataset.kind),
+  'ics-order'() { const st = stockInfo(); if (!st.none) addToCalendar('Поръчай пелети', st.orderBy); },
   'save-refill'() {
     const other = parseFloat($('#r-other').value);
     const bags = other > 0 ? other : Number(chipVal('r-bags'));
