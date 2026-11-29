@@ -77,6 +77,9 @@ const fDT = new Intl.DateTimeFormat('bg-BG', { weekday: 'short', day: 'numeric',
 const fD = new Intl.DateTimeFormat('bg-BG', { weekday: 'short', day: 'numeric', month: 'short' });
 const dt = ms => fDT.format(ms);
 const d = ms => fD.format(ms);
+const fWD = new Intl.DateTimeFormat('bg-BG', { weekday: 'long' });
+const dl = ms => { const x = new Date(ms); return `${fWD.format(x)}, ${x.getDate()}.${x.getMonth() + 1}`; };
+const dtl = ms => { const x = new Date(ms); return `${dl(ms)}, ${String(x.getHours()).padStart(2, '0')}:${String(x.getMinutes()).padStart(2, '0')}`; };
 const dd = ms => { const x = new Date(ms); return `${x.getDate()}.${x.getMonth() + 1}`; };
 function rel(ms) {
   const diff = ms - Date.now(), a = Math.abs(diff);
@@ -288,7 +291,7 @@ function cleaningTile(i) {
   const flag = i.msgs.length ? `<div class="flag ${i.msgs[0][0]}">⚠ ${i.msgs[0][2]}</div>` : '';
   return `<button class="tile" data-act="clean-info" data-kind="${i.kind}">
     <div class="head"><span class="title">${name}</span><span class="pill ${i.status}">${overdue ? 'Просрочено' : STATUS_TXT[i.status]}</span></div>
-    <div class="mid">${d(i.due)}</div><div class="sub">${rel(i.due)}</div>
+    <div class="mid">${dl(i.due)}</div><div class="sub">${rel(i.due)}</div>
     ${bar(i.status, i.progress)}${flag}
   </button>`;
 }
@@ -305,10 +308,10 @@ function renderDash() {
         <div class="sub">Отбележи нивото или запиши зареждане.</div><button class="primary wide" data-act="refill">+ Зареждане</button></section>`
     : `<section class="card hero" data-act="hopper-info">
         <div class="head"><span class="title">Бункер</span><span class="pill ${hp.status}">${hp.status === 'red' ? 'Празен' : hp.status === 'yellow' ? 'Зареди' : 'OK'}</span></div>
-        <div class="big">~${num(hp.bags, 1)} <span class="sub">от ${s.hopperBags} чувала</span></div>
+        <div class="heroRow"><div class="big">~${num(hp.bags, 1)} <span class="sub">от ${s.hopperBags} чувала</span></div>
+          <button class="primary" data-act="refill">+ Зареждане</button></div>
         ${bar(hp.status, hp.pct, 'thick')}
-        <div class="sub">${hp.bags > 0 ? `Празен около <b class="ink">${dt(hp.emptyAt)}</b> · ${rel(hp.emptyAt)}` : 'Вероятно е празен'}</div>
-        <button class="primary wide" data-act="refill">+ Зареждане</button>
+        <div class="sub">${hp.bags > 0 ? `Празен ${rel(hp.emptyAt)} · <b class="ink">${hp.emptyAt - Date.now() < 6 * DAY ? `${fWD.format(hp.emptyAt)}, ${new Date(hp.emptyAt).toTimeString().slice(0, 5)}` : dtl(hp.emptyAt)}</b>` : 'Вероятно е празен'}</div>
       </section>`;
   // Stock — one compact row
   html += st.none
@@ -328,7 +331,7 @@ function renderDash() {
 function sheetHopperInfo() {
   const { hp, ri } = dashData(), s = S.settings;
   openSheet(`<h3>Бункер</h3>
-    ${hp.none ? '<div class="sub">Още няма данни.</div>' : kv('В бункера (оценка)', `~${num(hp.bags, 1)} от ${s.hopperBags} чувала`) + kv('Събират се още', `~${num(hp.freeBags, 1)} чувала`) + (hp.bags > 0 ? kv('Празен около', `${dt(hp.emptyAt)} (${rel(hp.emptyAt)})`) : '')}
+    ${hp.none ? '<div class="sub">Още няма данни.</div>' : kv('В бункера (оценка)', `~${num(hp.bags, 1)} от ${s.hopperBags} чувала`) + kv('Събират се още', `~${num(hp.freeBags, 1)} чувала`) + (hp.bags > 0 ? kv('Празен около', `${dtl(hp.emptyAt)} (${rel(hp.emptyAt)})`) : '')}
     ${kv('Скорост на горене', `${num(bagsDay(ri.kg), 1)} чув./ден`)}
     <div class="hint">Оценката се поправя при всяко „Напълних догоре“ или с „Ниво“.</div>
     <div class="sheet-foot"><button data-act="level">Ниво на око</button><button class="primary" data-act="refill">+ Зареждане</button></div>`);
@@ -338,8 +341,8 @@ function sheetStockInfo() {
   openSheet(`<h3>Склад</h3>
     ${st.none ? '<div class="sub">Още няма данни. Преброй чувалите.</div>' :
       kv('Наличност', `${st.approx ? '~' : ''}${num(st.bags)} чувала`) + kv('Свободни места', `~${num(Math.max(0, st.free))} от ${s.storageBags}`) +
-      kv('Стигат до', d(st.runOut)) + kv('Поръчай до', `${d(st.orderBy)} (доставка ${s.leadDays} дни)`) +
-      kv('Последно преброяване', st.count ? `${dt(st.count.at)} (${rel(st.count.at)})` : 'няма')}
+      kv('Стигат до', dl(st.runOut)) + kv('Поръчай до', `${dl(st.orderBy)} (доставка ${s.leadDays} дни)`) +
+      kv('Последно преброяване', st.count ? `${dtl(st.count.at)} (${rel(st.count.at)})` : 'няма')}
     <div class="sheet-foot"><button data-act="count">Преброй</button><button class="primary" data-act="purchase">+ Купих</button></div>`);
 }
 function sheetOrder() {
@@ -347,8 +350,8 @@ function sheetOrder() {
   if (st.none) return sheetCount();
   const freeBags = Math.max(0, Math.floor(st.free)), pallets = Math.floor(freeBags / s.bagsPerPallet);
   openSheet(`<h3>Поръчка на пелети</h3>
-    ${kv('Поръчай до', `${d(st.orderBy)} · ${rel(st.orderBy)}`)}
-    ${kv('Наличните стигат до', d(st.runOut))}
+    ${kv('Поръчай до', `${dl(st.orderBy)} · ${rel(st.orderBy)}`)}
+    ${kv('Наличните стигат до', dl(st.runOut))}
     ${kv('Място в склада', `~${num(freeBags)} чувала${pallets ? ` ≈ ${pallets} ${pallets === 1 ? 'палет' : 'палета'}` : ''}`)}
     ${pallets ? kv('Ориентировъчна цена', `~${num(pallets * s.bagsPerPallet * perBag())} € за ${pallets} ${pallets === 1 ? 'палет' : 'палета'}`) : ''}
     <div class="sheet-foot"><button data-act="ics-order">📅 Напомни ми</button><button class="primary" data-act="purchase">+ Купих</button></div>`);
@@ -358,11 +361,11 @@ function sheetCleanInfo(kind) {
   const name = kind === 'small' ? 'Малко почистване' : 'Голямо почистване';
   if (i.none) return sheetClean(kind);
   openSheet(`<h3>${name}</h3>
-    ${kv('Препоръчано', `${d(i.due)} · ${rel(i.due)}`)}
+    ${kv('Препоръчано', `${dl(i.due)} · ${rel(i.due)}`)}
     ${kv('Изгорени', `${num(i.burned)} от ${num(cfg.kg)} кг (~${num(i.burned / S.settings.bagKg)} от ${num(cfg.kg / S.settings.bagKg)} чувала)`)}
     ${kv('Изминали', `${num(i.days, 1)} от ${cfg.maxDays} дни`)}
-    ${kv('Последно', dt(i.last.at))}
-    ${i.planned ? kv('Планирано', d(i.planned)) : ''}
+    ${kv('Последно', dtl(i.last.at))}
+    ${i.planned ? kv('Планирано', dl(i.planned)) : ''}
     ${i.msgs.map(([c, m]) => `<div class="msg ${c}">${m}</div>`).join('')}
     <div class="hint">Чисти се при първото достигнато: кг или дни.</div>
     <div class="sheet-foot"><button data-act="ics" data-kind="${kind}">📅</button>${kind === 'big' ? '<button data-act="plan">План</button>' : ''}<button class="primary" data-act="clean" data-kind="${kind}">✓ Почистих</button></div>`);
