@@ -117,6 +117,12 @@ function rateInfo(t = Date.now()) {
   return { kg: S.settings.startRateKg, fromData: false };
 }
 const rateAt = t => rateInfo(t).kg;
+// Short-term rate for the hopper: last 3 refills only, so it reacts to a cold snap within a day.
+function shortRate(t = Date.now()) {
+  const r = evs('refill', e => e.at <= t).slice(-3);
+  if (r.length >= 2 && last(r).at - r[0].at >= 3 * HOUR) return Math.max(1, r.slice(1).reduce((a, e) => a + kgOf(e.bags), 0) / ((last(r).at - r[0].at) / DAY));
+  return rateAt(t);
+}
 
 // Hopper as a balance: refills add (capped), burning subtracts, level checks overwrite.
 function simulate() {
@@ -135,7 +141,7 @@ function hopperAt(T) {
   if (T < SIM[0].t) return { level: null, cum: SIM[0].cum - S.settings.startRateKg * (SIM[0].t - T) / DAY };
   let s = SIM[0];
   for (const x of SIM) { if (x.t <= T) s = x; else break; }
-  const b = Math.min(s.level, rateAt(T) * (T - s.t) / DAY);
+  const b = Math.min(s.level, shortRate(T) * (T - s.t) / DAY);
   return { level: s.level - b, cum: s.cum + b };
 }
 const burnedSince = t => Math.max(0, hopperAt(Date.now()).cum - hopperAt(t).cum);
@@ -182,7 +188,7 @@ function hopperInfo() {
   const now = Date.now();
   if (!SIM.length) return { none: true };
   const { level } = hopperAt(now);
-  const cap = kgOf(S.settings.hopperBags), rate = rateAt(now);
+  const cap = kgOf(S.settings.hopperBags), rate = shortRate(now);
   const bags = level / S.settings.bagKg;
   return { bags, freeBags: Math.max(0, S.settings.hopperBags - bags), emptyAt: now + level / rate * DAY, status: level <= 0 ? 'red' : bags <= 1.5 ? 'yellow' : 'green', pct: level / cap };
 }
@@ -335,7 +341,7 @@ function sheetHopperInfo() {
   const { hp, ri } = dashData(), s = S.settings;
   openSheet(`<h3>Бункер</h3>
     ${hp.none ? '<div class="sub">Още няма данни.</div>' : kv('В бункера (оценка)', `~${num(hp.bags, 1)} от ${s.hopperBags} чувала`) + kv('Събират се още', `~${num(hp.freeBags, 1)} чувала`) + (hp.bags > 0 ? kv('Празен около', `${dtl(hp.emptyAt)} (${rel(hp.emptyAt)})`) : '')}
-    ${kv('Скорост на горене', `${num(bagsDay(ri.kg), 1)} чув./ден`)}
+    ${kv('Скорост (последни 3 зареждания)', `${num(bagsDay(shortRate()), 1)} чувала/ден`)}
     <div class="hint">Оценката се поправя при всяко „Напълних догоре“ или с „Ниво“.</div>
     <div class="sheet-foot"><button data-act="level">Ниво на око</button><button class="primary" data-act="refill">+ Зареждане</button></div>`);
 }
