@@ -1,7 +1,7 @@
 'use strict';
 /* Пелетен дневник — local-first PWA. All data stays in this browser (IndexedDB). */
 
-const VERSION = '22'; // keep in sync with CACHE in sw.js
+const VERSION = '23'; // keep in sync with CACHE in sw.js
 const DAY = 864e5, HOUR = 36e5;
 const DEFAULTS = {
   bagKg: 15, hopperBags: 9, pelletType: 'sunflower', startRateKg: 40,
@@ -70,6 +70,7 @@ function mergeSettings(s) {
 /* ---------- helpers ---------- */
 const $ = (sel, el = document) => el.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const parseNum = v => parseFloat(String(v ?? '').trim().replace(/\s/g, '').replace(',', '.'));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const kgOf = bags => bags * S.settings.bagKg;
 const num = (n, d = 0) => Number(n).toLocaleString('bg-BG', { maximumFractionDigits: d, minimumFractionDigits: d });
@@ -488,7 +489,7 @@ function renderHistory() {
 function field(lbl, key, val, attrs = '') { return `<label>${lbl}</label><input data-k="${key}" value="${esc(val)}" ${attrs}>`; }
 function renderSettings() {
   const s = S.settings;
-  const n = 'type="number" inputmode="decimal" step="any"';
+  const n = 'type="text" inputmode="decimal" autocomplete="off"';
   return `<h1>Настройки</h1>
   <h2>Изглед</h2><div class="card">
     <label>Тема</label>${chips('theme', [['auto', 'Автоматично'], ['light', 'Светла'], ['dark', 'Тъмна']], s.theme || 'auto', 'wide')}
@@ -532,14 +533,14 @@ function renderOnboarding() {
   return `<h1>Добре дошъл 👋</h1>
   <p class="sub">Няколко въпроса, за да започнат прогнозите веднага. Всичко може да се промени после.</p>
   <div class="card">
-    <label>Тегло на чувал (кг)</label><input id="ob-bag" type="number" inputmode="decimal" value="${S.settings.bagKg}">
-    <label>Капацитет на бункера (чувала)</label><input id="ob-hopper" type="number" inputmode="decimal" value="${S.settings.hopperBags}">
+    <label>Тегло на чувал (кг)</label><input id="ob-bag" type="text" inputmode="decimal" autocomplete="off" value="${S.settings.bagKg}">
+    <label>Капацитет на бункера (чувала)</label><input id="ob-hopper" type="text" inputmode="decimal" autocomplete="off" value="${S.settings.hopperBags}">
     <label>Последно малко почистване</label><input id="ob-small" type="datetime-local" value="${toLocalInput(now)}">
     <label>Последно голямо почистване (приблизително)</label><input id="ob-big" type="date" value="${toDateInput(now - 14 * DAY)}">
     <label>Планирано следващо голямо почистване (по желание)</label><input id="ob-plan" type="date">
     <label>Колко чувала има сега в бункера (на око)?</label>
     <div class="chips" id="ob-level">${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-v="${n}" class="${n === 3 ? 'on' : ''}">${n}</button>`).join('')}</div>
-    <label>Колко чувала има в склада? (по желание)</label><input id="ob-stock" type="number" inputmode="numeric" placeholder="напр. 50">
+    <label>Колко чувала има в склада? (по желание)</label><input id="ob-stock" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="напр. 50">
   </div>
   <div class="row"><button class="primary" data-act="ob-done" style="flex:1;padding:16px">Готово</button></div>`;
 }
@@ -578,7 +579,7 @@ function sheetRefill() {
   openSheet(`<h3>Зареждане</h3>
     <div class="sub">${hp.none ? '' : `В бункера има ~${num(hp.bags, 1)} чувала · събират се още ~${num(hp.freeBags, 1)}`}</div>
     <label>Чувала</label>${bagChips('r-bags', fillDefault())}
-    <label>Друго количество (напр. 2.5)</label><input id="r-other" type="number" inputmode="decimal" step="0.5" placeholder="по избор">
+    <label>Друго количество (напр. 3,8)</label><input id="r-other" type="text" inputmode="decimal" autocomplete="off" placeholder="по избор" oninput="if(this.value.trim())document.querySelectorAll('#r-bags button.on').forEach(b=>b.classList.remove('on'))">
     <label><input type="checkbox" id="r-full" checked style="width:auto"> Напълних догоре</label>
     <label>Кога</label><input id="r-at" type="datetime-local" value="${toLocalInput(Date.now())}">
     <label>Бележка</label><input id="r-note" placeholder="по избор">
@@ -609,8 +610,8 @@ function sheetPurchase() {
   const s = S.settings;
   openSheet(`<h3>Покупка</h3>
     <label>Палети (по ${s.bagsPerPallet} чувала)</label>${chips('p-pal', [[0, '0'], [1, '1'], [2, '2'], [3, '3']], 1)}
-    <label>или брой чувала (ако не е на палет)</label><input id="p-bags" type="number" inputmode="numeric" placeholder="по избор">
-    <label>Обща цена (${s.currency})</label><input id="p-price" type="number" inputmode="decimal" step="any" placeholder="празно = по цената за тон (${s.pricePerTon} ${s.currency}/т)">
+    <label>или брой чувала (ако не е на палет)</label><input id="p-bags" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="по избор">
+    <label>Обща цена (${s.currency})</label><input id="p-price" type="text" inputmode="decimal" autocomplete="off" placeholder="празно = по цената за тон (${s.pricePerTon} ${s.currency}/т)">
     <label>Кога</label><input id="p-at" type="datetime-local" value="${toLocalInput(Date.now())}">
     <label>Доставчик / бележка</label><input id="p-note" placeholder="по избор">
     ${foot('save-purchase')}`);
@@ -620,7 +621,7 @@ function sheetCount() {
   const st = stockInfo();
   openSheet(`<h3>Преброих склада</h3>
     <div class="sub">${st.none ? '' : `Очаквано: ~${num(st.bags)} чувала`}</div>
-    <label>Колко чувала има?</label><input id="k-bags" type="number" inputmode="numeric" value="${st.none ? '' : Math.max(0, Math.round(st.bags))}">
+    <label>Колко чувала има?</label><input id="k-bags" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" value="${st.none ? '' : Math.max(0, Math.round(st.bags))}">
     <label>Кога</label><input id="k-at" type="datetime-local" value="${toLocalInput(Date.now())}">
     ${foot('save-count')}`);
 }
@@ -651,7 +652,7 @@ const ACTIONS = {
   bar: showBarTip, rec: el => sheetRecord(el.dataset.id),
   'ics-order'() { const st = stockInfo(); if (!st.none) addToCalendar('Поръчай пелети', st.orderBy); },
   'save-refill'() {
-    const other = parseFloat($('#r-other').value);
+    const other = parseNum($('#r-other').value);
     const bags = other > 0 ? other : Number(chipVal('r-bags'));
     if (!(bags > 0)) return toast('Избери брой чували');
     addEvent({ type: 'refill', at: fromInput($('#r-at').value) || Date.now(), bags, full: $('#r-full').checked || undefined, note: $('#r-note').value.trim() || undefined });
@@ -674,18 +675,18 @@ const ACTIONS = {
     commit('Сигналът е записан');
   },
   'save-purchase'() {
-    const s = S.settings, custom = parseInt($('#p-bags').value, 10);
+    const s = S.settings, custom = Math.round(parseNum($('#p-bags').value));
     const pallets = Number(chipVal('p-pal')) || 0;
     const bags = custom > 0 ? custom : pallets * s.bagsPerPallet;
     if (!(bags > 0)) return toast('Въведи количество');
-    const price = parseFloat($('#p-price').value);
+    const price = parseNum($('#p-price').value);
     addEvent({ type: 'purchase', at: fromInput($('#p-at').value) || Date.now(), bags, pallets: custom > 0 ? undefined : pallets,
       priceTotal: price > 0 ? price : Math.round(kgOf(bags) / 1000 * s.pricePerTon * 100) / 100, note: $('#p-note').value.trim() || undefined });
     const bg = cleaningInfo('big');
     commit(!bg.none && bg.progress >= 0.7 ? 'Нов палет — добър момент за голямо почистване.' : `Добавени ${bagsTxt(bags)}`);
   },
   'save-count'() {
-    const bags = parseInt($('#k-bags').value, 10);
+    const bags = Math.round(parseNum($('#k-bags').value));
     if (!(bags >= 0)) return toast('Въведи брой');
     const st = stockInfo();
     addEvent({ type: 'count', at: fromInput($('#k-at').value) || Date.now(), bags });
@@ -716,7 +717,7 @@ const ACTIONS = {
   'save-settings'() {
     document.querySelectorAll('#app [data-k]').forEach(inp => {
       const path = inp.dataset.k.split('.');
-      let v = inp.type === 'checkbox' ? inp.checked : inp.tagName === 'SELECT' ? inp.value : parseFloat(inp.value);
+      let v = inp.type === 'checkbox' ? inp.checked : inp.tagName === 'SELECT' ? inp.value : parseNum(inp.value);
       if (typeof v === 'number' && !(v > 0)) return;
       if (path.length === 2) S.settings[path[0]][path[1]] = v; else S.settings[path[0]] = v;
     });
@@ -745,13 +746,13 @@ const ACTIONS = {
   },
   'ob-done'() {
     const s = S.settings, now = Date.now();
-    const bag = parseFloat($('#ob-bag').value), hop = parseFloat($('#ob-hopper').value);
+    const bag = parseNum($('#ob-bag').value), hop = parseNum($('#ob-hopper').value);
     if (bag > 0) s.bagKg = bag; if (hop > 0) s.hopperBags = hop;
     const small = fromInput($('#ob-small').value), bigV = $('#ob-big').value, plan = $('#ob-plan').value;
     if (bigV) addEvent({ type: 'clean', kind: 'big', at: new Date(bigV + 'T12:00').getTime(), seed: true });
     if (small) addEvent({ type: 'clean', kind: 'small', at: small, seed: true });
     addEvent({ type: 'level', at: now, bags: Number(chipVal('ob-level')) || 0 });
-    const stock = parseInt($('#ob-stock').value, 10);
+    const stock = Math.round(parseNum($('#ob-stock').value));
     if (stock >= 0) addEvent({ type: 'count', at: now, bags: stock });
     if (plan) s.plannedBig = new Date(plan + 'T09:00').getTime();
     s.onboarded = true;
