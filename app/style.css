@@ -188,3 +188,7 @@ main{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch
 #toast{bottom:calc(84px + env(safe-area-inset-bottom))}
 main{position:relative}
 .ver{position:absolute;top:1px;right:max(18px, calc((100% - 524px) / 2));font-size:10px;color:var(--muted);opacity:.8;line-height:1}
+.calc{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14px;line-height:1.5;color:var(--muted)}
+.calc:empty{display:none}
+.calc b{color:var(--ink)}
+.list .item[data-act]{cursor:pointer}

@@ -1,13 +1,13 @@
 'use strict';
 /* Пелетен дневник — local-first PWA. All data stays in this browser (IndexedDB). */
 
-const VERSION = '24'; // keep in sync with CACHE in sw.js
+const VERSION = '25'; // keep in sync with CACHE in sw.js
 const DAY = 864e5, HOUR = 36e5;
 const DEFAULTS = {
   bagKg: 15, hopperBags: 9, pelletType: 'sunflower', startRateKg: 40,
   small: { kg: 200, maxDays: 7, autoTune: true },
   big: { kg: 1000, maxDays: 30, autoTune: true },
-  feedDustGraceH: 12, bagsPerPallet: 70, pricePerTon: 260, currency: '€',
+  feedDustGraceH: 12, bagsPerPallet: 70, pricePerTon: 260, deliveryCost: 0, currency: '€',
   storageBags: 200, leadDays: 7, countEveryDays: 14,
   plannedBig: null, onboarded: false, theme: 'auto',
 };
@@ -207,9 +207,10 @@ function hopperInfo() {
   return { bags, freeBags: Math.max(0, S.settings.hopperBags - bags), emptyAt: now + level / rate * DAY, status: level <= 0 ? 'red' : bags <= 1.5 ? 'yellow' : 'green', pct: level / cap };
 }
 
+const purchaseTotal = e => (e.priceTotal || 0) + (e.delivery || 0);
 function pricePerKg() {
   const p = last(evs('purchase', e => e.priceTotal > 0 && e.bags > 0));
-  return p ? p.priceTotal / kgOf(p.bags) : S.settings.pricePerTon / 1000;
+  return p ? purchaseTotal(p) / kgOf(p.bags) : S.settings.pricePerTon / 1000;
 }
 
 function stockInfo() {
@@ -456,6 +457,15 @@ function showBarTip(el) {
 function sheetRecord(id) {
   const e = S.events.find(x => x.id === id); if (!e) return;
   const [ic, t] = eventLabel(e);
+  if (e.type === 'purchase') {
+    const c = S.settings.currency, kg = kgOf(e.bags), tot = purchaseTotal(e);
+    return openSheet(`<h3>${ic} Покупка · ${bagsTxt(e.bags)}</h3>${kv('Кога', `${dtl(e.at)} (${rel(e.at)})`)}
+      ${kv('Количество', `${num(kg)} кг`)}${tot ? kv('Общо', `${num(tot, 2)} ${c} · ${num(tot / kg * 1000)} ${c}/т`) : ''}
+      <label>Цена на пелетите (${c})</label><input id="e-price" type="text" inputmode="decimal" autocomplete="off" value="${e.priceTotal ? num(e.priceTotal, 2) : ''}">
+      <label>Доставка (${c})</label><input id="e-del" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${e.delivery ? num(e.delivery, 2) : ''}">
+      <label>Доставчик / бележка</label><input id="e-note" value="${esc(e.note || '')}" placeholder="по избор">
+      <div class="sheet-foot"><button class="danger" data-act="del" data-id="${e.id}">Изтрий</button><button class="primary" data-act="save-rec" data-id="${e.id}">Запази</button></div>`);
+  }
   openSheet(`<h3>${ic} ${esc(t)}</h3>${kv('Кога', `${dtl(e.at)} (${rel(e.at)})`)}${e.note ? kv('Бележка', esc(e.note)) : ''}
     <div class="hint">Ако е грешно — изтрий го и го запиши наново.</div>
     <div class="sheet-foot"><button data-act="close">Затвори</button><button class="danger" data-act="del" data-id="${e.id}">Изтрий</button></div>`);
@@ -478,7 +488,7 @@ function eventLabel(e) {
     case 'refill': return ['🪣', `Зареждане · ${bagsTxt(e.bags)}${e.full ? ' · догоре' : ''}`];
     case 'clean': return [e.kind === 'big' ? '🧰' : '🧹', `${e.kind === 'big' ? 'Голямо' : 'Малко'} почистване${e.rating ? ` · ${RATING[e.rating][0]}` : ''}${e.prevKg ? ` · праг ${e.prevKg}→${e.newKg} кг` : ''}`];
     case 'signal': return [SIGNALS[e.kind]?.[0] || '⚠️', SIGNALS[e.kind]?.[1] || 'Сигнал'];
-    case 'purchase': return ['🚚', `Покупка · ${bagsTxt(e.bags)}${e.priceTotal ? ` · ${num(e.priceTotal, 2)} ${S.settings.currency}` : ''}`];
+    case 'purchase': return ['🚚', `Покупка · ${bagsTxt(e.bags)}${purchaseTotal(e) ? ` · ${num(purchaseTotal(e), 2)} ${S.settings.currency}` : ''}`];
     case 'count': return ['🔢', `Преброяване · ${bagsTxt(e.bags)}`];
     case 'level': return ['📏', `Ниво в бункера · ${bagsTxt(e.bags)}`];
     default: return ['•', e.type];
@@ -489,7 +499,7 @@ function renderHistory() {
   if (!list.length) return `<h1>История</h1><p class="sub">Все още няма записи.</p>`;
   return `<h1>История</h1><div class="list">` + list.map(e => {
     const [ic, t] = eventLabel(e);
-    return `<div class="item"><span class="ic">${ic}</span><span class="t">${esc(t)}<small>${dt(e.at)}${e.note ? ' · ' + esc(e.note) : ''}</small></span><button data-act="del" data-id="${e.id}" aria-label="Изтрий">✕</button></div>`;
+    return `<div class="item" data-act="rec" data-id="${e.id}"><span class="ic">${ic}</span><span class="t">${esc(t)}<small>${dt(e.at)}${e.note ? ' · ' + esc(e.note) : ''}</small></span><button data-act="del" data-id="${e.id}" aria-label="Изтрий">✕</button></div>`;
   }).join('') + `</div>`;
 }
 
@@ -521,8 +531,9 @@ function renderSettings() {
     <label><input type="checkbox" data-k="big.autoTune" ${s.big.autoTune ? 'checked' : ''} style="width:auto"> Самонастройка на прага</label>
   </div>
   <h2>Склад и цени</h2><div class="card">
-    ${field('Чували в палет', 'bagsPerPallet', s.bagsPerPallet, n)}
+    ${field(`Чували в палет (сега ${num(kgOf(s.bagsPerPallet))} кг)`, 'bagsPerPallet', s.bagsPerPallet, n)}
     ${field(`Цена за тон (${s.currency})`, 'pricePerTon', s.pricePerTon, n)}
+    ${field(`Доставка, обичайна цена (${s.currency})`, 'deliveryCost', s.deliveryCost, n)}
     ${field('Капацитет на склада (чувала)', 'storageBags', s.storageBags, n)}
     ${field('Срок за доставка (дни)', 'leadDays', s.leadDays, n)}
   </div>
@@ -616,12 +627,31 @@ function sheetSignal() {
 function sheetPurchase() {
   const s = S.settings;
   openSheet(`<h3>Покупка</h3>
-    <label>Палети (по ${s.bagsPerPallet} чувала)</label>${chips('p-pal', [[0, '0'], [1, '1'], [2, '2'], [3, '3']], 1)}
-    <label>или брой чувала (ако не е на палет)</label><input id="p-bags" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="по избор">
-    <label>Обща цена (${s.currency})</label><input id="p-price" type="text" inputmode="decimal" autocomplete="off" placeholder="празно = по цената за тон (${s.pricePerTon} ${s.currency}/т)">
+    <label>Палети (по ${s.bagsPerPallet} чувала = ${num(kgOf(s.bagsPerPallet))} кг)</label>${chips('p-pal', [[0, '0'], [1, '1'], [2, '2'], [3, '3']], 1)}
+    <label>или брой чувала (ако не е на палет)</label><input id="p-bags" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="по избор" oninput="purchaseCalc()">
+    <label>Цена на пелетите (${s.currency})</label><input id="p-price" type="text" inputmode="decimal" autocomplete="off" oninput="purchaseCalc()">
+    <label>Доставка (${s.currency})</label><input id="p-del" type="text" inputmode="decimal" autocomplete="off" placeholder="0" value="${s.deliveryCost ? num(s.deliveryCost, 2) : ''}" oninput="purchaseCalc()">
+    <div class="calc" id="p-calc"></div>
     <label>Кога</label><input id="p-at" type="datetime-local" value="${toLocalInput(Date.now())}">
     <label>Доставчик / бележка</label><input id="p-note" placeholder="по избор">
     ${foot('save-purchase')}`);
+  purchaseCalc();
+}
+function purchaseForm() {
+  const s = S.settings, custom = Math.round(parseNum($('#p-bags').value));
+  const pallets = Number(chipVal('p-pal')) || 0;
+  const bags = custom > 0 ? custom : pallets * s.bagsPerPallet, kg = kgOf(bags);
+  const byTon = Math.round(kg / 1000 * s.pricePerTon * 100) / 100;
+  const typed = parseNum($('#p-price').value), price = typed > 0 ? typed : byTon;
+  const del = Math.max(0, parseNum($('#p-del').value) || 0);
+  return { custom, pallets, bags, kg, byTon, price, del, total: price + del };
+}
+function purchaseCalc() {
+  const f = purchaseForm(), s = S.settings, c = s.currency;
+  $('#p-price').placeholder = `${num(f.byTon, 2)} (по ${s.pricePerTon} ${c}/т)`;
+  $('#p-calc').innerHTML = f.bags > 0
+    ? `${num(f.kg)} кг · пелети ${num(f.price, 2)} ${c}${f.del ? ` + доставка ${num(f.del, 2)} ${c}` : ''}<br><b>Общо ${num(f.total, 2)} ${c}</b> · ${num(f.total / f.kg * 1000)} ${c}/т · ${num(f.total / f.bags, 2)} ${c}/чувал`
+    : '';
 }
 
 function sheetCount() {
@@ -681,14 +711,17 @@ const ACTIONS = {
     addEvent({ type: 'signal', kind: chipVal('s-kind') || 'other', at: fromInput($('#s-at').value) || Date.now(), note: $('#s-note').value.trim() || undefined });
     commit('Сигналът е записан');
   },
+  'save-rec'(el) {
+    const e = S.events.find(x => x.id === el.dataset.id); if (!e) return;
+    const pr = parseNum($('#e-price').value), dl_ = parseNum($('#e-del').value);
+    e.priceTotal = pr > 0 ? pr : undefined; e.delivery = dl_ > 0 ? dl_ : undefined; e.note = $('#e-note').value.trim() || undefined;
+    commit('Записано');
+  },
   'save-purchase'() {
-    const s = S.settings, custom = Math.round(parseNum($('#p-bags').value));
-    const pallets = Number(chipVal('p-pal')) || 0;
-    const bags = custom > 0 ? custom : pallets * s.bagsPerPallet;
+    const { custom, pallets, bags, price, del } = purchaseForm();
     if (!(bags > 0)) return toast('Въведи количество');
-    const price = parseNum($('#p-price').value);
     addEvent({ type: 'purchase', at: fromInput($('#p-at').value) || Date.now(), bags, pallets: custom > 0 ? undefined : pallets,
-      priceTotal: price > 0 ? price : Math.round(kgOf(bags) / 1000 * s.pricePerTon * 100) / 100, note: $('#p-note').value.trim() || undefined });
+      priceTotal: price, delivery: del || undefined, note: $('#p-note').value.trim() || undefined });
     const bg = cleaningInfo('big');
     commit(!bg.none && bg.progress >= 0.7 ? 'Нов палет — добър момент за голямо почистване.' : `Добавени ${bagsTxt(bags)}`);
   },
@@ -779,6 +812,7 @@ document.addEventListener('click', e => {
     const wasOn = chip.classList.contains('on'), optional = chip.parentElement.id === 'c-rating';
     chip.parentElement.querySelectorAll('button').forEach(b => b.classList.remove('on'));
     if (!(wasOn && optional)) chip.classList.add('on');
+    if (chip.parentElement.id === 'p-pal') purchaseCalc();
     return;
   }
   const go = e.target.closest('[data-tab-go]');
