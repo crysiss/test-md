@@ -1,7 +1,7 @@
 'use strict';
 /* Пелетен дневник — local-first PWA. All data stays in this browser (IndexedDB). */
 
-const VERSION = '23'; // keep in sync with CACHE in sw.js
+const VERSION = '24'; // keep in sync with CACHE in sw.js
 const DAY = 864e5, HOUR = 36e5;
 const DEFAULTS = {
   bagKg: 15, hopperBags: 9, pelletType: 'sunflower', startRateKg: 40,
@@ -160,7 +160,14 @@ function cleaningInfo(kind) {
   const burned = burnedSince(lastClean.at);
   const days = (now - lastClean.at) / DAY;
   const rate = shortRate(now);
-  const byKg = now + Math.max(0, cfg.kg - burned) / rate * DAY;
+  let byKg;
+  if (burned < cfg.kg) byKg = now + (cfg.kg - burned) / rate * DAY;
+  else { // already past the threshold: find when it was actually crossed
+    const target = hopperAt(lastClean.at).cum + cfg.kg;
+    let lo = lastClean.at, hi = now;
+    for (let k = 0; k < 40; k++) { const mid = (lo + hi) / 2; if (hopperAt(mid).cum < target) lo = mid; else hi = mid; }
+    byKg = hi;
+  }
   const byDays = lastClean.at + cfg.maxDays * DAY;
   const info = { kind, last: lastClean, burned, days, byKg, byDays, due: Math.min(byKg, byDays), progress: Math.max(burned / cfg.kg, days / cfg.maxDays), msgs: [] };
   info.status = info.progress >= 1 ? 'red' : info.progress >= 0.7 ? 'yellow' : 'green';
@@ -183,10 +190,10 @@ function applySmoke(sm, bg) {
   const smoke = last(evs('signal', e => e.kind === 'smoke' && (!lastAny || e.at > lastAny.at)));
   if (!smoke) return;
   if (!sm.none && (sm.feedDust || sm.progress >= 0.7)) {
-    sm.status = 'red'; sm.due = Math.min(sm.due, Date.now());
+    sm.status = 'red'; sm.due = Math.min(sm.due, smoke.at);
     sm.msgs.push(['red', 'Задимяване — първо направи малкото почистване. Проветри помещението.', 'Задимяване']);
   } else if (!bg.none) {
-    bg.status = 'red'; bg.due = Math.min(bg.due, Date.now());
+    bg.status = 'red'; bg.due = Math.min(bg.due, smoke.at);
     bg.msgs.push(['red', 'Задимяване — препоръчва се голямо почистване сега. Проветри помещението.', 'Задимяване']);
   }
 }
