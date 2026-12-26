@@ -1,7 +1,7 @@
 'use strict';
 /* Пелетен дневник — local-first PWA. All data stays in this browser (IndexedDB). */
 
-const VERSION = '25'; // keep in sync with CACHE in sw.js
+const VERSION = '26'; // keep in sync with CACHE in sw.js
 const DAY = 864e5, HOUR = 36e5;
 const DEFAULTS = {
   bagKg: 15, hopperBags: 9, pelletType: 'sunflower', startRateKg: 40,
@@ -23,7 +23,7 @@ const SIGNALS = {
 };
 
 let S = { settings: structuredClone(DEFAULTS), events: [] };
-let SIM = [];
+let SIM = null;
 let TAB = 'dash';
 
 /* ---------- storage ---------- */
@@ -103,54 +103,68 @@ function toast(msg) {
 }
 
 /* ---------- model ---------- */
-// Burn rate (kg/day): each refill tops the hopper back up, so its bags = what burned since the previous refill.
-// Rate = all refills except the first in the window / time from first to last refill.
-function rateInfo(t = Date.now()) {
-  for (const win of [7, 14]) {
-    const r = evs('refill', e => e.at <= t && e.at > t - win * DAY);
-    if (r.length >= 2) {
-      const span = (last(r).at - r[0].at) / DAY;
-      if (span >= 3 / 24) {
-        const kg = r.slice(1).reduce((s, e) => s + kgOf(e.bags), 0);
-        return { kg: Math.max(1, kg / span), fromData: true };
-      }
-    }
-  }
-  return { kg: S.settings.startRateKg, fromData: false };
-}
-const rateAt = t => rateInfo(t).kg;
-// Short-term rate for the hopper: last 3 refills only, so it reacts to a cold snap within a day.
-function shortRate(t = Date.now()) {
-  const r = evs('refill', e => e.at <= t).slice(-3);
-  if (r.length >= 2 && last(r).at - r[0].at >= 3 * HOUR) return Math.max(1, r.slice(1).reduce((a, e) => a + kgOf(e.bags), 0) / ((last(r).at - r[0].at) / DAY));
-  return rateAt(t);
-}
-
-// Hopper as a balance: refills add (capped), burning subtracts, level checks overwrite.
+// Burn model. "Filled to top" refills and level checks are anchors: the hopper level right after them is known.
+// Between two anchors: burned = level after the first + everything added in between (incl. the closing refill)
+// − level after the second, spread evenly over the time between them. Partial refills only add pellets.
+// After the last anchor the burn is estimated with the rate of the latest exact stretches.
 function simulate() {
   const cap = kgOf(S.settings.hopperBags);
   const list = S.events.filter(e => e.type === 'refill' || e.type === 'level').sort((a, b) => a.at - b.at);
-  const steps = []; let level = 0, cum = 0, t = null;
+  if (!list.length) return null;
+  const isAnchor = e => e.type === 'level' || e.full;
+  const levelAfter = e => e.type === 'level' ? kgOf(e.bags) : e.full ? cap : Math.min(cap, kgOf(e.bags));
+  const segs = []; let anchor = null, adds = [], cum = 0;
   for (const e of list) {
-    if (t !== null) {
-      // "Filled to top": what burned is exactly what fit back in. Otherwise estimate with the short-term rate.
-      const b = e.full && e.type === 'refill' ? Math.max(0, level - Math.max(0, cap - kgOf(e.bags)))
-        : Math.min(level, shortRate(e.at - 1) * (e.at - t) / DAY);
-      level -= b; cum += b;
-    }
-    level = e.type === 'level' || e.full ? (e.type === 'level' ? kgOf(e.bags) : cap) : Math.min(cap, level + kgOf(e.bags));
-    t = e.at; steps.push({ t, level, cum });
+    if (!anchor) { anchor = { t: e.at, level: levelAfter(e) }; continue; }
+    if (!isAnchor(e)) { adds.push(e); continue; }
+    const added = adds.reduce((a, x) => a + kgOf(x.bags), 0) + (e.type === 'refill' ? kgOf(e.bags) : 0);
+    const kg = Math.max(0, anchor.level + added - levelAfter(e));
+    if (e.at > anchor.t) segs.push({ a: anchor.t, b: e.at, kg, cum0: cum });
+    cum += kg; anchor = { t: e.at, level: levelAfter(e) }; adds = [];
   }
-  return steps;
+  return { segs, open: { a: anchor.t, level: anchor.level, adds, cum0: cum }, start: list[0].at, cap };
 }
+// Fallback while there is no exact stretch yet: refilled bags ≈ burned since the previous refill.
+function legacyRate(t) {
+  for (const r of [evs('refill', e => e.at <= t).slice(-3), evs('refill', e => e.at <= t && e.at > t - 14 * DAY)]) {
+    if (r.length >= 2 && last(r).at - r[0].at >= 3 * HOUR) return Math.max(1, r.slice(1).reduce((a, e) => a + kgOf(e.bags), 0) / ((last(r).at - r[0].at) / DAY));
+  }
+  return S.settings.startRateKg;
+}
+// Rate for forecasts: the latest exact stretches covering at least 2 days (reacts to a cold snap within a few refills).
+function shortRate(t = Date.now()) {
+  const segs = SIM ? SIM.segs.filter(x => x.b <= t) : [];
+  if (!segs.length) return legacyRate(t);
+  let kg = 0, span = 0;
+  for (let i = segs.length - 1; i >= 0 && span < 2 * DAY; i--) { kg += segs[i].kg; span += segs[i].b - segs[i].a; }
+  return Math.max(1, kg / (span / DAY));
+}
+// Open stretch since the last anchor: step through the partial refills burning at the estimated rate.
+function openAt(T) {
+  const o = SIM.open, R = shortRate(Date.now());
+  let level = o.level, t = o.a, cum = 0;
+  for (const e of [...o.adds.filter(x => x.at <= T), { at: T, bags: 0 }]) {
+    const b = Math.min(level, R * (e.at - t) / DAY);
+    level = Math.min(SIM.cap, level - b + kgOf(e.bags)); cum += b; t = e.at;
+  }
+  return { level, cum };
+}
+// Cumulative kg burned at time T (only differences matter) and the hopper level (known only in the open stretch).
 function hopperAt(T) {
-  if (!SIM.length) return { level: null, cum: S.settings.startRateKg * T / DAY };
-  if (T < SIM[0].t) return { level: null, cum: SIM[0].cum - S.settings.startRateKg * (SIM[0].t - T) / DAY };
-  let s = SIM[0];
-  for (const x of SIM) { if (x.t <= T) s = x; else break; }
-  const b = Math.min(s.level, shortRate(T) * (T - s.t) / DAY);
-  return { level: s.level - b, cum: s.cum + b };
+  if (!SIM) return { level: null, cum: S.settings.startRateKg * T / DAY };
+  if (T < SIM.start) return { level: null, cum: -S.settings.startRateKg * (SIM.start - T) / DAY };
+  if (T >= SIM.open.a) { const o = openAt(T); return { level: o.level, cum: SIM.open.cum0 + o.cum }; }
+  const g = SIM.segs.find(x => T >= x.a && T < x.b);
+  return { level: null, cum: g ? g.cum0 + g.kg * (T - g.a) / (g.b - g.a) : 0 };
 }
+// Average burn over the last 7 days (exact where closed, estimated since the last full refill).
+function rateInfo(t = Date.now()) {
+  if (!SIM || !SIM.segs.length) return { kg: SIM ? shortRate(t) : S.settings.startRateKg, fromData: false };
+  const from = Math.max(SIM.start, t - 7 * DAY);
+  if (t - from < 3 * HOUR) return { kg: shortRate(t), fromData: true };
+  return { kg: Math.max(1, (hopperAt(t).cum - hopperAt(from).cum) / ((t - from) / DAY)), fromData: true };
+}
+const rateAt = t => rateInfo(t).kg;
 const burnedSince = t => Math.max(0, hopperAt(Date.now()).cum - hopperAt(t).cum);
 
 function cleaningInfo(kind) {
@@ -200,7 +214,7 @@ function applySmoke(sm, bg) {
 
 function hopperInfo() {
   const now = Date.now();
-  if (!SIM.length) return { none: true };
+  if (!SIM) return { none: true };
   const { level } = hopperAt(now);
   const cap = kgOf(S.settings.hopperBags), rate = shortRate(now);
   const bags = level / S.settings.bagKg;
@@ -356,7 +370,7 @@ function sheetHopperInfo() {
   const { hp, ri } = dashData(), s = S.settings;
   openSheet(`<h3>Бункер</h3>
     ${hp.none ? '<div class="sub">Още няма данни.</div>' : kv('В бункера (оценка)', `~${num(hp.bags, 1)} от ${s.hopperBags} чувала`) + kv('Събират се още', `~${num(hp.freeBags, 1)} чувала`) + (hp.bags > 0 ? kv('Празен около', `${dtl(hp.emptyAt)} (${rel(hp.emptyAt)})`) : '')}
-    ${kv('Скорост (последни 3 зареждания)', `${num(bagsDay(shortRate()), 1)} чувала/ден`)}
+    ${kv('Скорост (последните пълни зареждания)', `${num(bagsDay(shortRate()), 1)} чувала/ден`)}
     <div class="hint">Оценката се поправя при всяко „Напълних догоре“ или с „Ниво“.</div>
     <div class="sheet-foot"><button data-act="level">Ниво на око</button><button class="primary" data-act="refill">+ Зареждане</button></div>`);
 }
@@ -397,15 +411,17 @@ function sheetCleanInfo(kind) {
 }
 // Average over the whole recorded period (first to last refill).
 function periodAvg() {
-  const r = evs('refill');
-  if (r.length >= 2 && last(r).at - r[0].at >= 3 * HOUR) {
-    const kg = r.slice(1).reduce((a, e) => a + kgOf(e.bags), 0);
-    return { kg: kg / ((last(r).at - r[0].at) / DAY), from: r[0].at };
+  const segs = SIM ? SIM.segs : [];
+  if (segs.length && last(segs).b - segs[0].a >= 3 * HOUR) {
+    const kg = segs.reduce((a, x) => a + x.kg, 0);
+    return { kg: kg / ((last(segs).b - segs[0].a) / DAY), from: segs[0].a };
   }
+  const r = evs('refill');
+  if (r.length >= 2 && last(r).at - r[0].at >= 3 * HOUR) return { kg: legacyRate(Date.now()), from: r[0].at };
   return { kg: S.settings.startRateKg, from: null };
 }
-// Bags burned per calendar day: each refill's bags are spread over the time since the previous refill;
-// the open interval since the last refill is estimated at the current rate.
+// Bags burned per calendar day: exact stretches between full refills spread evenly over their time;
+// the open stretch since the last full refill is an estimate.
 function dailyBags(days = 14) {
   const now = Date.now(), t0 = new Date(now); t0.setHours(0, 0, 0, 0);
   const start = t0.getTime() - (days - 1) * DAY;
@@ -417,9 +433,10 @@ function dailyBags(days = 14) {
       if (ov > 0) { val[k] += bags * ov / (b - a); cov[k] = true; if (isEst) est[k] = true; }
     }
   };
-  const r = evs('refill');
-  for (let i = 1; i < r.length; i++) spread(r[i - 1].at, r[i].at, r[i].bags, false);
-  if (r.length) spread(last(r).at, now, rateAt(now) * (now - last(r).at) / DAY / S.settings.bagKg, true);
+  if (SIM) {
+    for (const g of SIM.segs) spread(g.a, g.b, g.kg / S.settings.bagKg, false);
+    spread(SIM.open.a, now, openAt(now).cum / S.settings.bagKg, true);
+  }
   return val.map((v, k) => ({ day: start + k * DAY, bags: cov[k] ? v : null, est: est[k], today: k === days - 1 }));
 }
 const fNarrow = new Intl.DateTimeFormat('bg-BG', { weekday: 'narrow' });
@@ -474,7 +491,7 @@ function sheetRecord(id) {
 function sheetRateInfo() {
   const ri = rateInfo(), e = ri.kg * pricePerKg();
   openSheet(`<h3>Разход</h3>
-    <div class="sub">${ri.fromData ? 'По зарежданията от последните 7 дни.' : 'Стартова оценка — нужни са 2 зареждания.'}</div>
+    <div class="sub">${ri.fromData ? 'Последните 7 дни: точно между зарежданията догоре, след последното — оценка.' : 'Оценка — точно става след две зареждания догоре.'}</div>
     ${kv('Чували на ден', num(bagsDay(ri.kg), 1))}
     ${kv('Евро на ден', `${num(e, 2)} €`)}
     ${kv('Евро на месец', `~${num(e * 30)} €`)}
