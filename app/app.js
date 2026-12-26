@@ -1,7 +1,7 @@
 'use strict';
 /* Пелетен дневник — local-first PWA. All data stays in this browser (IndexedDB). */
 
-const VERSION = '26'; // keep in sync with CACHE in sw.js
+const VERSION = '27'; // keep in sync with CACHE in sw.js
 const DAY = 864e5, HOUR = 36e5;
 const DEFAULTS = {
   bagKg: 15, hopperBags: 9, pelletType: 'sunflower', startRateKg: 40,
@@ -239,7 +239,12 @@ function stockInfo() {
   const orderBy = runOut - s.leadDays * DAY;
   const approx = !count; // refills are trusted; a count is only an optional correction
   const status = bags <= 0 || orderBy <= now ? 'red' : orderBy - now < 7 * DAY ? 'yellow' : 'green';
-  return { bags, runOut, orderBy, approx, count, free: s.storageBags - bags, status };
+  // If ordered today: free space when the delivery arrives (leadDays later), in whole pallets.
+  const arrive = now + s.leadDays * DAY, freeAtArrive = s.storageBags - Math.max(0, bags - rate * s.leadDays / s.bagKg);
+  const fit = free => Math.max(0, Math.floor(free / s.bagsPerPallet));
+  // If ordered on the order-by date the delivery lands when the stock runs out: the whole storage is free.
+  const palletsFit = fit(freeAtArrive), palletsAtOrderBy = fit(s.storageBags - Math.max(0, bags - rate * Math.max(0, runOut - now) / DAY / s.bagKg));
+  return { bags, runOut, orderBy, approx, count, free: s.storageBags - bags, status, arrive, freeAtArrive, palletsFit, palletsAtOrderBy };
 }
 
 // Self-tuning of thresholds after a cleaning. Returns previous threshold (for undo) or null.
@@ -356,7 +361,7 @@ function renderDash() {
     ? `<section class="card strip" data-act="stock-info"><div><span class="title">Склад</span> <span class="sub">— преброй или добави покупка</span></div><button class="small" data-act="count">Преброй</button></section>`
     : `<section class="card strip ${st.status !== 'green' ? 'alert ' + st.status : ''}" data-act="stock-info">
         <div class="grow"><div><span class="title">Склад</span> <b>${st.approx ? '~' : ''}${num(st.bags)}</b> <span class="sub">чувала</span></div>
-        <div class="sub">стигат до <b class="${st.status === 'green' ? 'ink' : 'c-' + st.status}">${dd(st.runOut)}</b> · поръчай ${dd(st.orderBy)}</div></div>
+        <div class="sub">стигат до <b class="${st.status === 'green' ? 'ink' : 'c-' + st.status}">${dd(st.runOut)}</b> · поръчай ${dd(st.orderBy)} (${st.palletsAtOrderBy} п)</div></div>
         <button class="small ${st.status !== 'green' ? 'btn-' + st.status : ''}" data-act="order">Поръчай</button>
       </section>`;
   html += `<h2>Следващи почиствания</h2><div class="grid2">${cleaningTile(sm)}${cleaningTile(bg)}</div>`;
@@ -387,12 +392,14 @@ function sheetStockInfo() {
 function sheetOrder() {
   const { st } = dashData(), s = S.settings;
   if (st.none) return sheetCount();
-  const freeBags = Math.max(0, Math.floor(st.free)), pallets = Math.floor(freeBags / s.bagsPerPallet);
+  const freeBags = Math.max(0, Math.floor(st.free)), pallets = st.palletsFit, pl = n => `${n} ${n === 1 ? 'палет' : 'палета'}`;
   openSheet(`<h3>Поръчка на пелети</h3>
     ${kv('Поръчай до', `${dl(st.orderBy)} · ${rel(st.orderBy)}`)}
     ${kv('Наличните стигат до', dl(st.runOut))}
-    ${kv('Място в склада', `~${num(freeBags)} чувала${pallets ? ` ≈ ${pallets} ${pallets === 1 ? 'палет' : 'палета'}` : ''}`)}
-    ${pallets ? kv('Ориентировъчна цена', `~${num(pallets * s.bagsPerPallet * perBag())} € за ${pallets} ${pallets === 1 ? 'палет' : 'палета'}`) : ''}
+    ${kv('Място в склада сега', `~${num(freeBags)} чувала (${pl(Math.floor(freeBags / s.bagsPerPallet))})`)}
+    ${kv(`Поръчка днес (доставка ~${dd(st.arrive)})`, `${pallets ? pl(pallets) : 'не се събира палет'} · място ~${num(Math.max(0, Math.floor(st.freeAtArrive)))} чувала`)}
+    ${kv(`Поръчка на ${dd(st.orderBy)}`, pl(st.palletsAtOrderBy))}
+    ${st.palletsAtOrderBy ? kv('Ориентировъчна цена', `~${num(st.palletsAtOrderBy * s.bagsPerPallet * perBag())} € за ${pl(st.palletsAtOrderBy)}`) : ''}
     <div class="sheet-foot"><button data-act="ics-order">📅 Напомни ми</button><button class="primary" data-act="purchase">+ Купих</button></div>`);
 }
 function sheetCleanInfo(kind) {
