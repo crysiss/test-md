@@ -1,7 +1,7 @@
 'use strict';
 /* Пелетен дневник — local-first PWA. All data stays in this browser (IndexedDB). */
 
-const VERSION = '27'; // keep in sync with CACHE in sw.js
+const VERSION = '28'; // keep in sync with CACHE in sw.js
 const DAY = 864e5, HOUR = 36e5;
 const DEFAULTS = {
   bagKg: 15, hopperBags: 9, pelletType: 'sunflower', startRateKg: 40,
@@ -490,6 +490,11 @@ function sheetRecord(id) {
       <label>Доставчик / бележка</label><input id="e-note" value="${esc(e.note || '')}" placeholder="по избор">
       <div class="sheet-foot"><button class="danger" data-act="del" data-id="${e.id}">Изтрий</button><button class="primary" data-act="save-rec" data-id="${e.id}">Запази</button></div>`);
   }
+  if (e.type === 'refill') {
+    return openSheet(`<h3>${ic} Зареждане · ${bagsTxt(e.bags)}</h3>${kv('Кога', `${dtl(e.at)} (${rel(e.at)})`)}${e.note ? kv('Бележка', esc(e.note)) : ''}
+      <label><input type="checkbox" id="e-full" ${e.full ? 'checked' : ''} style="width:auto"> Напълних догоре</label>
+      <div class="sheet-foot"><button class="danger" data-act="del" data-id="${e.id}">Изтрий</button><button class="primary" data-act="save-refill-rec" data-id="${e.id}">Запази</button></div>`);
+  }
   openSheet(`<h3>${ic} ${esc(t)}</h3>${kv('Кога', `${dtl(e.at)} (${rel(e.at)})`)}${e.note ? kv('Бележка', esc(e.note)) : ''}
     <div class="hint">Ако е грешно — изтрий го и го запиши наново.</div>
     <div class="sheet-foot"><button data-act="close">Затвори</button><button class="danger" data-act="del" data-id="${e.id}">Изтрий</button></div>`);
@@ -635,6 +640,7 @@ function sheetClean(kind = 'small') {
     <label>Колко мръсен беше? (по желание — учи праговете)</label>
     ${chips('c-rating', Object.entries(RATING).map(([k, [l]]) => [k, `${k}<small style="font-weight:400;font-size:11px">${l}</small>`]), '')}
     <label>Зареди ли след почистването?</label>${chips('c-refill', [[0, 'Не'], ...Array.from({ length: S.settings.hopperBags }, (_, i) => [i + 1, i + 1])], fillDefault())}
+    <label><input type="checkbox" id="c-full" checked style="width:auto"> Напълних догоре</label>
     <label>Бележка</label><input id="c-note" placeholder="по избор">
     ${foot('save-clean')}`);
 }
@@ -728,12 +734,17 @@ const ACTIONS = {
     if (prevKg != null) Object.assign(ev, { prevKg, newKg: S.settings[kind].kg });
     addEvent(ev);
     if (kind === 'big' && S.settings.plannedBig && S.settings.plannedBig < at + 10 * DAY) S.settings.plannedBig = null;
-    if (refill) addEvent({ type: 'refill', at: at + 1000, bags: refill });
+    if (refill) addEvent({ type: 'refill', at: at + 1000, bags: refill, full: $('#c-full').checked || undefined });
     commit(prevKg != null ? `Почистването е записано. Прагът стана ${S.settings[kind].kg} кг.` : 'Почистването е записано');
   },
   'save-signal'() {
     addEvent({ type: 'signal', kind: chipVal('s-kind') || 'other', at: fromInput($('#s-at').value) || Date.now(), note: $('#s-note').value.trim() || undefined });
     commit('Сигналът е записан');
+  },
+  'save-refill-rec'(el) {
+    const e = S.events.find(x => x.id === el.dataset.id); if (!e) return;
+    e.full = $('#e-full').checked || undefined;
+    commit('Записано');
   },
   'save-rec'(el) {
     const e = S.events.find(x => x.id === el.dataset.id); if (!e) return;
